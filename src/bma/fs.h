@@ -53,8 +53,10 @@ typedef struct bma_DirEnt {
 } bma_DirEnt;
 
 BMA_DEF void bma_DirEnt_dtor(bma_DirEnt *pSelf, bma_IMemAlloc *pAlloc);
+BMA_DEF size_t bma_DirEnt_hash(bma_DirEnt* pSelf);
+BMA_DEF bma_bool_t bma_DirEnt_eq(bma_DirEnt* pSelf, bma_DirEnt* pOther);
 
-BMA_DEF_VEC(bma_DirEntVec, bma_DirEnt, (bma_dtor_t)&bma_DirEnt_dtor)
+BMA_DEF_HSHST(bma_DirEntSet, bma_DirEnt, (bma_dtor_t)&bma_DirEnt_dtor, (bma_hash_t)&bma_DirEnt_hash, (bma_eq_t)&bma_DirEnt_eq)
 
 typedef bma_bool_t (*bma_dirEntFltr_t)(const bma_DirEnt *pEnt, void *pOptUsrDta);
 
@@ -70,7 +72,7 @@ BMA_DEF void bma_entrPth(bma_StrBldr *pPath, const char *pSubPth);
 BMA_DEF void bma_leavPth(bma_StrBldr *pSubPth);
 BMA_DEF bma_bool_t bma_isFile(const char *pPath);
 
-BMA_DEF bma_bool_t bma_scnFrFles(const char *pPath, bma_DirEntVec* pOut, bma_bool_t recursive, bma_dirEntFltr_t pFltr, void *pFltrUsrDta);
+BMA_DEF bma_bool_t bma_scnFrFles(const char *pPath, bma_DirEntSet* pOut, bma_bool_t recursive, bma_dirEntFltr_t pFltr, void *pFltrUsrDta);
 
 #ifdef __cplusplus
 	} /* extern "C" */
@@ -99,6 +101,19 @@ BMA_DEF void bma_DirEnt_dtor(bma_DirEnt *pSelf, bma_IMemAlloc *pAlloc) {
 	bma_assert(pAlloc != NULL);
 	bma_free_ext(pAlloc, (void*)pSelf->pName);
 }
+
+BMA_DEF size_t bma_DirEnt_hash(bma_DirEnt* pSelf) {
+	bma_assert(pSelf != NULL);
+	return bma_strhash(&pSelf->pName) + pSelf->type;
+}
+
+BMA_DEF bma_bool_t bma_DirEnt_eq(bma_DirEnt* pSelf, bma_DirEnt* pOther) {
+	bma_assert(pSelf != NULL);
+	bma_assert(pOther != NULL);
+	if (pSelf == pOther) return BMA_TRUE;
+	return ((pSelf->type == pOther->type) && (strcmp(pSelf->pName, pOther->pName) == 0));
+}
+
 
 BMA_DEF FILE *bma_fopen_rd(const char *pPath) {
 	#if BMA_IS_WINDOWS
@@ -308,7 +323,7 @@ BMA_DEF bma_bool_t bma_isFile(const char *pPath) {
 #endif
 }
 
-BMA_DEF bma_bool_t bma_scnFrFles_impl(const char *pPath, const char* pPrefix, bma_DirEntVec* pOut, bma_bool_t recursive, bma_dirEntFltr_t pFltr, void *pFltrUsrDta) {
+BMA_DEF bma_bool_t bma_scnFrFles_impl(const char *pPath, const char* pPrefix, bma_DirEntSet* pOut, bma_bool_t recursive, bma_dirEntFltr_t pFltr, void *pFltrUsrDta) {
 #if BMA_IS_WINDOWS
 	WIN32_FIND_DATAW fData;
 	HANDLE h = INVALID_HANDLE_VALUE;
@@ -319,7 +334,7 @@ BMA_DEF bma_bool_t bma_scnFrFles_impl(const char *pPath, const char* pPrefix, bm
 	bma_assert(pPath != NULL);
 	bma_assert(pPrefix != NULL);
 	bma_assert(pOut != NULL);
-	pAlloc = bma_DirEntVec_getAlloc(pOut);
+	pAlloc = pOut->impl.pAlloc;
 	bma_assert(pAlloc != NULL);
 	bma_StrBldr_ctor_ext(&pathBldr, pAlloc);
 	bma_StrBldr_appndStr(&pathBldr, pPath);
@@ -351,7 +366,7 @@ BMA_DEF bma_bool_t bma_scnFrFles_impl(const char *pPath, const char* pPrefix, bm
 		bma_StrBldr_dtor(&flNm, NULL);
 		bma_free_ext(pAlloc, pName);
 		if ((pFltr == NULL) || (*pFltr)(&ent, pFltrUsrDta)) {
-			bma_DirEntVec_appnd(pOut, &ent);
+			(void)bma_DirEntSet_put(pOut, &ent);
 		}
 		else {
 			bma_DirEnt_dtor(&ent, pAlloc);
@@ -388,17 +403,21 @@ out:
 	struct dirent *pEnt;
 	bma_bool_t result = BMA_FALSE;
 	bma_IMemAlloc *pAlloc;
+	bma_StrBldr flNm;
+	size_t oldSz;
 	bma_assert(pPath != NULL);
 	bma_assert(pPrefix != NULL);
 	bma_assert(pOut != NULL);
-	pAlloc = bma_DirEntVec_getAlloc(pOut);
+	pAlloc = pOut->impl.pAlloc;
 	bma_assert(pAlloc != NULL);
+	bma_StrBldr_ctor_ext(&flNm, pAlloc);
+	bma_StrBldr_appndStr(&flNm, pPrefix);
+	oldSz = bma_StrBldr_getSz(&flNm);
 	pDir = opendir(pPath);
 	if (pDir == NULL) {
 		goto out;
 	}
 	while ((pEnt = readdir(pDir)) != NULL) {
-		bma_StrBldr flNm;
 		bma_DirEnt ent;
 		if (strcmp(pEnt->d_name, ".") == 0 || strcmp(pEnt->d_name, "..") == 0) {
 			continue; /* skip current and parent directory entries */
@@ -408,16 +427,12 @@ out:
 		case DT_DIR: ent.type = BMA_DIR_ENT_TYPE_DIR; break;
 		default: continue; /* skip unknown types */
 		}
-		bma_StrBldr_ctor_ext(&flNm, pAlloc);
-		bma_StrBldr_appndStr(&flNm, pPrefix);
+		bma_StrBldr_rsz(&flNm, oldSz);
 		bma_entrPth(&flNm, pEnt->d_name);
-		ent.pName = bma_StrBldr_rlse(&flNm);
-		bma_StrBldr_dtor(&flNm, NULL);
+		ent.pName = bma_StrBldr_getStr(&flNm);
 		if ((pFltr == NULL) || (*pFltr)(&ent, pFltrUsrDta)) {
-			bma_DirEntVec_appnd(pOut, &ent);
-		}
-		else {
-			bma_DirEnt_dtor(&ent, pAlloc);
+			ent.pName = bma_strdup_ext(ent.pName, pAlloc);
+			(void)bma_DirEntSet_put(pOut, &ent);
 		}
 		if ((pEnt->d_type == DT_DIR) && recursive) {
 			bma_StrBldr subPath;
@@ -442,13 +457,14 @@ out:
 	if (pDir != NULL) {
 		(void)closedir(pDir);
 	}
+	bma_StrBldr_dtor(&flNm, NULL);
 	return result;
 #else
 	return BMA_FALSE; /* Not implemented yet */
 #endif
 }
 
-BMA_DEF bma_bool_t bma_scnFrFles(const char *pPath, bma_DirEntVec* pOut, bma_bool_t recursive, bma_dirEntFltr_t pFltr, void *pFltrUsrDta) {
+BMA_DEF bma_bool_t bma_scnFrFles(const char *pPath, bma_DirEntSet* pOut, bma_bool_t recursive, bma_dirEntFltr_t pFltr, void *pFltrUsrDta) {
 	return bma_scnFrFles_impl(pPath, "", pOut, recursive, pFltr, pFltrUsrDta);
 }
 
@@ -510,6 +526,51 @@ void test_getHomeDir(void) {
 	bma_StrBldr_dtor(&bldr, NULL);
 }
 
+bma_bool_t test_filterFile(const bma_DirEnt *pEnt, void *pUsrDta) {
+	const char *pName = (const char*)pUsrDta;
+	return (pEnt->type == BMA_DIR_ENT_TYPE_FILE) && (strcmp(pEnt->pName, pName) == 0);
+}
+
+void test_scanFiles(void) {
+	bma_DirEntSet entries;
+	bma_DirEnt key;
+	bma_StrBldr path;
+	size_t size;
+	bma_StrBldr_ctor(&path);
+#if BMA_IS_WINDOWS
+	{
+		const char *p;
+		for (p = __FILE__; *p != '\0'; ++p) {
+			bma_StrBldr_appndChr(&path, (*p == '/') ? '\\' : *p, 1u);
+		}
+	}
+#else
+	bma_StrBldr_appndStr(&path, __FILE__);
+#endif
+	bma_leavPth(&path);
+	bma_DirEntSet_ctor(&entries);
+
+	BMA_EXPECT(bma_scnFrFles(bma_StrBldr_getStr(&path), &entries, BMA_FALSE, NULL, NULL));
+	key.type = BMA_DIR_ENT_TYPE_FILE;
+	key.pName = "fs.h";
+	BMA_EXPECT(bma_DirEntSet_cntns(&entries, &key));
+	size = bma_DirEntSet_getSz(&entries);
+	BMA_EXPECT(bma_scnFrFles(bma_StrBldr_getStr(&path), &entries, BMA_FALSE, NULL, NULL));
+	BMA_EXPECT(bma_DirEntSet_getSz(&entries) == size);
+
+	bma_DirEntSet_clear(&entries);
+	bma_leavPth(&path);
+	key.pName = "bma" BMA_FS_SEP "fs.h";
+	BMA_EXPECT(bma_scnFrFles(bma_StrBldr_getStr(&path), &entries, BMA_TRUE, &test_filterFile, (void*)key.pName));
+	BMA_EXPECT(bma_DirEntSet_getSz(&entries) == 1u);
+	BMA_EXPECT(bma_DirEntSet_cntns(&entries, &key));
+	BMA_EXPECT(bma_scnFrFles(bma_StrBldr_getStr(&path), &entries, BMA_TRUE, &test_filterFile, (void*)key.pName));
+	BMA_EXPECT(bma_DirEntSet_getSz(&entries) == 1u);
+
+	bma_DirEntSet_dtor(&entries, NULL);
+	bma_StrBldr_dtor(&path, NULL);
+}
+
 #ifdef __cplusplus
 	} /* extern "C" */
 #endif
@@ -519,6 +580,7 @@ BMA_MAIN(argc, argv) {
 	(void)argv;
 	BMA_TEST(test_readWholeFile);
 	BMA_TEST(test_getHomeDir);
+	BMA_TEST(test_scanFiles);
 
 	printf("All tests passed.\n");
 	fflush(stdout);

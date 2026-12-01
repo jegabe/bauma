@@ -1243,7 +1243,7 @@ void test_getVsIncDir(void) {
 #endif
 }
 
-BMA_MAIN() {
+BMA_MAIN(argc, argv) {
 	(void)argc;
 	(void)argv;
 	BMA_TEST(test_envGetPath);

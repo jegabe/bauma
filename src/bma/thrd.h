@@ -1196,7 +1196,7 @@ void test_prllel_fbncci(void) {
 	} /* extern "C" */
 #endif
 
-BMA_MAIN() {
+BMA_MAIN(argc, argv) {
 	(void)argc;
 	(void)argv;
 	BMA_TEST(test_shrd_snglThrd);

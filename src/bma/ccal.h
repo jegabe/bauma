@@ -1143,8 +1143,8 @@ BMA_DEF bma_bool_t bma_StrTree_rmv_impl(
 
 #if BMA_IS_WINDOWS
 	/* xlate UTF-16 to UTF-8 to allow special chars in argc/argv on Windows */
-	#define BMA_MAIN() \
-		extern int bma_main_impl_(int argc, char *argv[]); \
+	#define BMA_MAIN(argc_, argv_) \
+		extern int bma_main_impl_(int argc_, char *argv_[]); \
 		int wmain(int argc, wchar_t **argv) { \
 			bma_IMemAlloc *pAlloc; \
 			char **argvA; \
@@ -1170,10 +1170,10 @@ BMA_DEF bma_bool_t bma_StrTree_rmv_impl(
 			(*pAlloc->pRllc)(pAlloc, argvA, 0, NULL); \
 			return result; \
 		} \
-		int bma_main_impl_(int argc, char *argv[])
+		int bma_main_impl_(int argc_, char *argv_[])
 #else
-	#define BMA_MAIN() \
-		int main(int argc, char *argv[])
+	#define BMA_MAIN(argc_, argv_) \
+		int main(int argc_, char *argv_[])
 #endif
 
 
@@ -3922,7 +3922,7 @@ void test_utf8ToUtf16(void) {
 	} /* extern "C" */
 #endif
 
-BMA_MAIN() {
+BMA_MAIN(argc, argv) {
 	(void)argc;
 	(void)argv;
 	BMA_TEST(test_strdup);

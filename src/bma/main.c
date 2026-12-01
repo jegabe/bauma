@@ -190,7 +190,7 @@ out:
 	return result;
 }
 
-BMA_MAIN() {
+BMA_MAIN(argc, argv) {
 	BmaCmdLnArgs cmdLnArgs;
 	int resultCode = 0; /* NOLINT */
 	MainClnUpUsrData mainClnUpUsrData;

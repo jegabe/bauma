@@ -2077,7 +2077,7 @@ void test_toString(void) {
 	} /* extern "C" */
 #endif
 
-BMA_MAIN() {
+BMA_MAIN(argc, argv) {
 	(void)argc;
 	(void)argv;
 	BMA_TEST(test_new);

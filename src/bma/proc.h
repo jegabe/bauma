@@ -1229,12 +1229,12 @@ void test_getVsIncDir(void) {
 	pVsInsDir = bma_StrBldr_rlse(&out); /* now "out" is empty again */
 	bma_trmWhtSpc(pVsInsDir); /* get rid of the newline */
 	bma_StrBldr_clear(&cmd);
-	bma_StrBldr_appndStr(&cmd, "cmd.exe /C \"call ");
+	bma_StrBldr_appndStr(&cmd, "cmd.exe /C \"call \"");
 	bma_StrBldr_appndStr(&cmd, pVsInsDir);
 	bma_free(pVsInsDir);
 	bma_entrPth(&cmd, "Common7");
 	bma_entrPth(&cmd, "Tools");
-	bma_entrPth(&cmd, "VsDevCmd.bat -arch=x64 -host_arch=x64");
+	bma_entrPth(&cmd, "VsDevCmd.bat\" -arch=x64 -host_arch=x64");
 	bma_StrBldr_appndStr(&cmd, " >NUL && set INCLUDE\"");
 	BMA_EXPECT(bma_runCmd(bma_StrBldr_getStr(&cmd), &exitCode, &out));
 	BMA_EXPECT(bma_strtsWth(bma_StrBldr_getStr(&out), "INCLUDE="));

@@ -37,6 +37,7 @@ File system utilities
 
 #if (BMA_IS_DOS || BMA_IS_WINDOWS)
 	#define BMA_FS_SEP "\\"
+	#define BMS_FS_SEP_UTF16 L"\\"
 #else
 	#define BMA_FS_SEP "/"
 #endif
@@ -70,6 +71,16 @@ BMA_DEF bma_bool_t bma_getHomeDir(bma_StrBldr* pOut);
 BMA_DEF bma_bool_t bma_getCwd(bma_StrBldr* pOut);
 BMA_DEF void bma_entrPth(bma_StrBldr *pPath, const char *pSubPth);
 BMA_DEF void bma_leavPth(bma_StrBldr *pSubPth);
+
+#if BMA_IS_WINDOWS
+
+BMA_DEF void bma_entrPthUtf16(bma_Utf16StrBldr* pPath, const char* pSubPth);
+BMA_DEF void bma_entrPthToUtf8(bma_StrBldr* pPath, const wchar_t* pSubPth);
+BMA_DEF void bma_leavPthUtf16(bma_Utf16StrBldr* pSubPth);
+
+
+#endif
+
 BMA_DEF bma_bool_t bma_isFile(const char *pPath);
 
 BMA_DEF bma_bool_t bma_scnFrFles(const char *pPath, bma_DirEntSet* pOut, bma_bool_t recursive, bma_dirEntFltr_t pFltr, void *pFltrUsrDta);
@@ -293,6 +304,48 @@ BMA_DEF void bma_leavPth(bma_StrBldr *pSubPth) {
 	bma_StrBldr_clear(pSubPth);
 }
 
+#if BMA_IS_WINDOWS
+
+BMA_DEF void bma_entrPthUtf16(bma_Utf16StrBldr* pPath, const char* pSubPth) {
+	bma_assert(pPath != NULL);
+	bma_assert(pSubPth != NULL);
+	if (!bma_Utf16StrBldr_endsWthUtf16(pPath, BMS_FS_SEP_UTF16) &&
+		!bma_strtsWth(pSubPth, BMA_FS_SEP) &&
+		(bma_Utf16StrBldr_getSz(pPath) > 0)) {
+		bma_Utf16StrBldr_appndUtf16Str(pPath, BMS_FS_SEP_UTF16);
+	}
+	bma_Utf16StrBldr_appndStr(pPath, pSubPth);
+}
+
+BMA_DEF void bma_entrPthToUtf8(bma_StrBldr* pPath, const wchar_t* pSubPth) {
+	bma_assert(pPath != NULL);
+	bma_assert(pSubPth != NULL);
+	if (!bma_StrBldr_endsWth(pPath, BMA_FS_SEP) &&
+		!bma_strtsWthUtf16(pSubPth, BMS_FS_SEP_UTF16) &&
+		(bma_StrBldr_getSz(pPath) > 0)) {
+		bma_StrBldr_appndStr(pPath, BMA_FS_SEP);
+	}
+	bma_StrBldr_appndUtf16(pPath, pSubPth);
+}
+
+
+BMA_DEF void bma_leavPthUtf16(bma_Utf16StrBldr* pSubPth) {
+	size_t i;
+	bma_assert(pSubPth != NULL);
+	i = bma_Utf16StrBldr_getSz(pSubPth);
+	while (i-- > 0) {
+		wchar_t c = bma_Utf16StrBldr_at(pSubPth, i);
+		if (c == BMS_FS_SEP_UTF16[0]) {
+			bma_Utf16StrBldr_rsz(pSubPth, i);
+			return;
+		}
+	}
+	bma_Utf16StrBldr_clear(pSubPth);
+}
+
+#endif
+
+
 BMA_DEF bma_bool_t bma_isFile(const char *pPath) {
 #if BMA_IS_WINDOWS
 	wchar_t *pWidePath;
@@ -329,27 +382,28 @@ BMA_DEF bma_bool_t bma_scnFrFles_impl(const char *pPath, const char* pPrefix, bm
 	HANDLE h = INVALID_HANDLE_VALUE;
 	bma_bool_t result = BMA_FALSE;
 	bma_IMemAlloc *pAlloc;
-	wchar_t *pWidePath;
-	bma_StrBldr pathBldr;
+	bma_Utf16StrBldr pathBldr;
+	bma_StrBldr flNm;
+	size_t oldSz;
 	bma_assert(pPath != NULL);
 	bma_assert(pPrefix != NULL);
 	bma_assert(pOut != NULL);
 	pAlloc = pOut->impl.pAlloc;
 	bma_assert(pAlloc != NULL);
-	bma_StrBldr_ctor_ext(&pathBldr, pAlloc);
-	bma_StrBldr_appndStr(&pathBldr, pPath);
-	bma_entrPth(&pathBldr, "\\*"); /* append wildcard for FindFirstFileW */
-	pWidePath = bma_strWdup_ext(bma_StrBldr_getStr(&pathBldr), pAlloc);
-	h = FindFirstFileW(pWidePath, &fData);
-	bma_free_ext(pAlloc, pWidePath);
-	bma_StrBldr_dtor(&pathBldr, pAlloc);
+	bma_StrBldr_ctor_ext(&flNm, pAlloc);
+	bma_StrBldr_appndStr(&flNm, pPrefix);
+	oldSz = bma_StrBldr_getSz(&flNm);
+	bma_Utf16StrBldr_ctor_ext(&pathBldr, pAlloc);
+	bma_Utf16StrBldr_appndStr(&pathBldr, pPath);
+	bma_entrPthUtf16(&pathBldr, "\\*"); /* append wildcard for FindFirstFileW */
+	h = FindFirstFileW(bma_Utf16StrBldr_getUtf16Str(&pathBldr), &fData);
+	bma_Utf16StrBldr_dtor(&pathBldr, pAlloc);
 	if (h == INVALID_HANDLE_VALUE) {
 		goto out;
 	}
 	do {
 		bma_DirEnt ent;
 		char *pName;
-		bma_StrBldr flNm;
 		if ((wcscmp(fData.cFileName, L".") == 0) || (wcscmp(fData.cFileName, L"..") == 0)) {
 			continue; /* skip current and parent directory entries */
 		}
@@ -358,32 +412,23 @@ BMA_DEF bma_bool_t bma_scnFrFles_impl(const char *pPath, const char* pPrefix, bm
 		} else {
 			ent.type = BMA_DIR_ENT_TYPE_FILE;
 		}
-		pName = bma_wStrDup_ext(fData.cFileName, pAlloc);
-		bma_StrBldr_ctor_ext(&flNm, pAlloc);
-		bma_StrBldr_appndStr(&flNm, pPrefix);
-		bma_entrPth(&flNm, pName);
-		ent.pName = bma_StrBldr_rlse(&flNm);
-		bma_StrBldr_dtor(&flNm, NULL);
-		bma_free_ext(pAlloc, pName);
+		bma_StrBldr_rsz(&flNm, oldSz);
+		bma_entrPthToUtf8(&flNm, fData.cFileName);
+		ent.pName = bma_StrBldr_getStr(&flNm);
 		if ((pFltr == NULL) || (*pFltr)(&ent, pFltrUsrDta)) {
+			ent.pName = bma_strdup_ext(ent.pName, pAlloc);
 			(void)bma_DirEntSet_put(pOut, &ent);
 		}
-		else {
-			bma_DirEnt_dtor(&ent, pAlloc);
-		}
 		if (((fData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) && recursive) {
-			char *pFlNm;
 			bma_StrBldr subPath;
 			bma_StrBldr subPrefix;
 			bma_bool_t subRslt;
-			pFlNm = bma_wStrDup_ext(fData.cFileName, pAlloc);
 			bma_StrBldr_ctor_ext(&subPath, pAlloc);
 			bma_StrBldr_appndStr(&subPath, pPath);
-			bma_entrPth(&subPath, pFlNm);
+			bma_entrPthToUtf8(&subPath, fData.cFileName);
 			bma_StrBldr_ctor_ext(&subPrefix, pAlloc);
 			bma_StrBldr_appndStr(&subPrefix, pPrefix);
-			bma_entrPth(&subPrefix, pFlNm);
-			bma_free_ext(pAlloc, pFlNm);
+			bma_entrPthToUtf8(&subPrefix, fData.cFileName);
 			subRslt = bma_scnFrFles_impl(bma_StrBldr_getStr(&subPath), bma_StrBldr_getStr(&subPrefix), pOut, recursive, pFltr, pFltrUsrDta);
 			bma_StrBldr_dtor(&subPrefix, pAlloc);
 			bma_StrBldr_dtor(&subPath, pAlloc);
@@ -397,6 +442,7 @@ out:
 	if (h != INVALID_HANDLE_VALUE) {
 		FindClose(h);
 	}
+	bma_StrBldr_dtor(&flNm, NULL);
 	return result;
 #elif BMA_IS_POSIX
 	DIR *pDir;

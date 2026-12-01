@@ -623,6 +623,13 @@ BMA_DEF void *bma_memmem(const void *pHayStack, size_t hayStackSize, const void 
 BMA_DEF bma_bool_t bma_strtsWth(const char *pStr, const char* pPrefix);
 BMA_DEF bma_bool_t bma_endsWth(const char *pStr, const char* pSuffix);
 
+#if BMA_IS_WINDOWS
+
+BMA_DEF bma_bool_t bma_strtsWthUtf16(const wchar_t* pStr, const wchar_t* pPrefix);
+BMA_DEF bma_bool_t bma_endsWthUtf16(const wchar_t* pStr, const wchar_t* pSuffix);
+
+#endif
+
 /*!
 \brief A string that knows its length and isn't necessarily
 null terminated. Useful for hash map keys where null terminated strings
@@ -2020,6 +2027,35 @@ BMA_DEF bma_bool_t bma_endsWth(const char *pStr, const char* pSuffix) {
 	}
 	return (memcmp(pStr + strLen - suffixLen, pSuffix, suffixLen) == 0);
 }
+
+#if BMA_IS_WINDOWS
+
+BMA_DEF bma_bool_t bma_strtsWthUtf16(const wchar_t* pStr, const wchar_t* pPrefix) {
+	size_t strLen, prefixLen;
+	bma_assert(pStr != NULL);
+	bma_assert(pPrefix != NULL);
+	prefixLen = wcslen(pPrefix);
+	strLen = wcslen(pStr);
+	if (prefixLen > strLen) {
+		return BMA_FALSE;
+	}
+	return (memcmp(pStr, pPrefix, prefixLen*sizeof(wchar_t)) == 0);
+}
+
+BMA_DEF bma_bool_t bma_endsWthUtf16(const wchar_t* pStr, const wchar_t* pSuffix) {
+	size_t strLen, suffixLen;
+	bma_assert(pStr != NULL);
+	bma_assert(pSuffix != NULL);
+	suffixLen = wcslen(pSuffix);
+	strLen = wcslen(pStr);
+	if (suffixLen > strLen) {
+		return BMA_FALSE;
+	}
+	return (memcmp(pStr + strLen - suffixLen, pSuffix, suffixLen*sizeof(wchar_t)) == 0);
+}
+
+#endif
+
 
 BMA_DEF size_t bma_StrN_hash(const bma_StrN *pSelf) {
 	size_t result = 5381u;

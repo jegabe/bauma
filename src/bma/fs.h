@@ -30,7 +30,6 @@ File system utilities
 */
 #include <stdio.h>
 #include <bma/ccal.h>
-#include <bma/utils.h>
 
 #ifdef __cplusplus
 	extern "C" {
@@ -515,7 +514,7 @@ void test_getHomeDir(void) {
 	} /* extern "C" */
 #endif
 
-int main(int argc, char *argv[]) {
+BMA_MAIN() {
 	(void)argc;
 	(void)argv;
 	BMA_TEST(test_readWholeFile);

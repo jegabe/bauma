@@ -133,6 +133,10 @@ containg the function definitions, which can be linked afterwards.
 
 #define bma_bool2str(x) ((x) ? "true" : "false")
 
+#if BMA_IS_WINDOWS
+	#include <wchar.h>
+#endif
+
 /* Find fitting (u)intmax_t data type */
 #if BMA_MDRN_C
 	#include <stdint.h>
@@ -584,6 +588,24 @@ Each byte not being part of a well-formed UTF-8 sequence is replaced by U+FFFD.
 written to pUtf16 (if utf16BufSize > 0).
 */
 BMA_DEF bma_bool_t bma_utf8ToUtf16(wchar_t* pUtf16, size_t utf16BufSize, const char* pUtf8);
+
+/* Convert UTF-8 to UTF-16LE and return copy on heap */
+BMA_DEF wchar_t *bma_strWdup_ext(const char *pStr, bma_IMemAlloc *pAlloc);
+
+#define bma_strWdup(pStr) bma_strWdup_ext(pStr, bma_getDfltMemAlloc())
+
+/* Convert UTF-16LE to UTF-8 and return copy on heap */
+BMA_DEF char *bma_wStrDup_ext(const wchar_t *pStr, bma_IMemAlloc *pAlloc);
+
+#define bma_wStrDup(pStr) bma_wStrDup_ext(pStr, bma_getDfltMemAlloc())
+
+/*!
+\brief Returns size of a Windows double-null-terminated string, as one
+returned by the function GetEnvironmentStringsW(),
+without counting the final terminating null character
+*/
+BMA_DEF size_t bma_dblNllTrmStrLen(const wchar_t *p);
+
 
 #endif /* BMA_IS_WINDOWS */
 
@@ -1119,6 +1141,42 @@ BMA_DEF bma_bool_t bma_StrTree_rmv_impl(
 	} \
 
 
+#if BMA_IS_WINDOWS
+	/* xlate UTF-16 to UTF-8 to allow special chars in argc/argv on Windows */
+	#define BMA_MAIN() \
+		extern int bma_main_impl_(int argc, char *argv[]); \
+		int wmain(int argc, wchar_t **argv) { \
+			bma_IMemAlloc *pAlloc; \
+			char **argvA; \
+			int i; \
+			int result; \
+			bma_bool_t ok; \
+			bma_assert(argv != NULL); \
+			bma_assert(argv[argc] == NULL); \
+			pAlloc = bma_getDfltMemAlloc(); \
+			argvA = (char**)(*pAlloc->pRllc)(pAlloc, NULL, sizeof(char*) * (size_t)(argc + 1U), NULL); \
+			for (i=0; i<argc; ++i) { \
+				size_t len = bma_utf16ToUtf8Len(argv[i]); \
+				argvA[i] = (char*)(*pAlloc->pRllc)(pAlloc, NULL, len + 1U, NULL); \
+				ok = bma_utf16ToUtf8(argvA[i], len + 1u, argv[i]); \
+				bma_assert(ok); (void)ok; \
+			} \
+			argvA[argc] = NULL; \
+			result = bma_main_impl_(argc, argvA); \
+			i = argc; \
+			while(i-- > 0) { \
+				(*pAlloc->pRllc)(pAlloc, argvA[i], 0, NULL); \
+			} \
+			(*pAlloc->pRllc)(pAlloc, argvA, 0, NULL); \
+			return result; \
+		} \
+		int bma_main_impl_(int argc, char *argv[])
+#else
+	#define BMA_MAIN() \
+		int main(int argc, char *argv[])
+#endif
+
+
 #ifdef __cplusplus
 	} /* extern "C" */
 #endif
@@ -1131,9 +1189,6 @@ BMA_DEF bma_bool_t bma_StrTree_rmv_impl(
 #include <stdarg.h> /* for variadic functions */
 #include <stdlib.h>
 #include <stdio.h>
-#if BMA_IS_WINDOWS
-	#include <wchar.h> /* for wcslen */
-#endif
 
 #ifdef bma_ccal_cstm_assert
 	#define bma_assert(x) bma_ccal_cstm_assert(x)
@@ -1638,6 +1693,43 @@ BMA_DEF bma_bool_t bma_utf8ToUtf16(wchar_t* pUtf16, size_t utf16BufSize, const c
 	}
 	*q = L'\0';
 	return BMA_TRUE;
+}
+
+BMA_DEF wchar_t *bma_strWdup_ext(const char *pStr, bma_IMemAlloc *pAlloc) {
+	size_t len;
+	wchar_t *pResult;
+	bma_bool_t ok;
+	bma_assert(pStr != NULL);
+	bma_assert(pAlloc != NULL);
+	len = bma_utf8ToUtf16Len(pStr);
+	pResult = (*pAlloc->pRllc)(pAlloc, NULL, (len + 1U) * sizeof(wchar_t), NULL);
+	ok = bma_utf8ToUtf16(pResult, len + 1U, pStr);
+	bma_assert(ok); (void)ok;
+	return pResult;
+}
+
+BMA_DEF char *bma_wStrDup_ext(const wchar_t *pStr, bma_IMemAlloc *pAlloc) {
+	size_t len;
+	int numChars;
+	char *pResult;
+	bma_bool_t ok;
+	bma_assert(pStr != NULL);
+	bma_assert(pAlloc != NULL);
+	len = bma_utf16ToUtf8Len(pStr);
+	pResult = (*pAlloc->pRllc)(pAlloc, NULL, (len + 1U) * sizeof(char), NULL);
+	ok = bma_utf16ToUtf8(pResult, len + 1U, pStr);
+	bma_assert(ok); (void)ok;
+	return pResult;
+}
+
+BMA_DEF size_t bma_dblNllTrmStrLen(const wchar_t *p) {
+	size_t len = 0;
+	bma_assert(p != NULL);
+	for (;;) {
+		if ((p[0] == '\0') && (p[1] == '\0')) return len + 1U;
+		++p;
+		++len;
+	}
 }
 
 #endif /* BMA_IS_WINDOWS */
@@ -3830,7 +3922,7 @@ void test_utf8ToUtf16(void) {
 	} /* extern "C" */
 #endif
 
-int main(int argc, char *argv[]) {
+BMA_MAIN() {
 	(void)argc;
 	(void)argv;
 	BMA_TEST(test_strdup);

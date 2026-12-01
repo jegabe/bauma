@@ -175,7 +175,7 @@ Example:
 typedef struct ParsedArgs { ... } ParsedArgs;
 static const bma_CmdLnCmdDef kMainCmdDef = { ... };
 
-int main(int argc, char **argv) {
+BMA_MAIN() {
         ParsedArgs parsedArgs;
 	void parsedArgs_dtor(ParsedArgs *pSelf, bma_IMemAlloc *pAlloc) { ... }
         memset(&parsedArgs, 0, sizeof(parsedArgs));
@@ -1016,7 +1016,7 @@ void test_help(void) {
 	} /* extern "C" */
 #endif
 
-int main(int argc, char *argv[]) {
+BMA_MAIN() {
 	(void)argc;
 	(void)argv;
 	BMA_TEST(test_simpleArgsShort);

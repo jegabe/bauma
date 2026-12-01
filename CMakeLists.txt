@@ -47,10 +47,6 @@ target_compile_definitions(test_scninc PRIVATE BMA_IMPL BMA_SCNINC_TEST)
 add_executable(test_thrd src/bma/thrd.h)
 target_compile_definitions(test_thrd PRIVATE BMA_IMPL BMA_THRD_TEST)
 
-add_executable(test_utils src/bma/utils.h)
-target_compile_definitions(test_utils PRIVATE BMA_IMPL BMA_UTILS_TEST)
-
-
 add_executable(bauma src/bma/main.c)
 
 enable_testing()

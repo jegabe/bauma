@@ -1714,7 +1714,7 @@ void test_defMissingArguments(void) {
 	} /* extern "C" */
 #endif
 
-int main(int argc, char *argv[]) {
+BMA_MAIN() {
 	(void)argc;
 	(void)argv;
 	BMA_TEST(test_construct);

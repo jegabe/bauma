@@ -756,7 +756,7 @@ void test_scan_includes_guard(void) {
 	} /* extern "C" */
 #endif
 
-int main(int argc, char *argv[]) {
+BMA_MAIN() {
 	(void)argc;
 	(void)argv;
 	BMA_TEST(test_scan_includes_lexical);

@@ -30,7 +30,6 @@ Sub process management
 */
 #include <bma/ccal.h>
 #include <bma/fs.h>
-#include <bma/utils.h>
 
 #ifdef __cplusplus
 	extern "C" {
@@ -1244,7 +1243,7 @@ void test_getVsIncDir(void) {
 #endif
 }
 
-int main(int argc, char *argv[]) {
+BMA_MAIN() {
 	(void)argc;
 	(void)argv;
 	BMA_TEST(test_envGetPath);

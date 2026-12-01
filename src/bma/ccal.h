@@ -38,6 +38,8 @@ CCAL has no dependencies except for some common C89 header such as <string.h>,
 The following data structures and algorithms are supported:
 
 - bma_Vec: Powerful, general purpose dynamic array, also nestable in other containers
+- bma_HshMp: Hash map with owned keys and values
+- bma_HshSt: Hash set with owned keys
 
 How to include in other projects:
 
@@ -359,6 +361,8 @@ typedef void (*bma_each_t)(void *pCurrentElement, void *pOptUsrDta);
 typedef size_t (*bma_hash_t)(const void *pKey);
 
 typedef bma_bool_t (*bma_eq_t)(const void *pLhs, const void *pRhs);
+
+typedef void (*bma_cpy_t)(void* pDst, const void *pSrc, bma_IMemAlloc *pAlloc);
 
 /*! \brief Prints error message to stderr and calls abort() to terminate the application */
 BMA_DEF void bma_exit_err(const char *msg);
@@ -912,6 +916,8 @@ BMA_DEF bma_bool_t bma_HshMp_rmv_impl(
 	                                 BMA_DBG_OPT_PARAM(#keyType)\
 	                                 BMA_DBG_OPT_PARAM(#valueType))
 
+/* Visits each key in unspecified order. The callback must not modify keys or mutate the map. */
+BMA_DEF void bma_HshMp_each(bma_HshMp *pSelf, bma_each_t pFunc, void *pOptUsrDta);
 BMA_DEF void bma_HshMp_clear(bma_HshMp* pSelf);
 
 #define BMA_DEF_HSHMP(name_, keyType_, valueType_, pKeyDtor_, pValueDtor_, pKeyHsh_, pKeyEq_) \
@@ -949,8 +955,130 @@ BMA_DEF void bma_HshMp_clear(bma_HshMp* pSelf);
 		return bma_HshMp_rmv(&pSelf->impl, pKey, keyType_, pOptOutValue, valueType_); \
 	} \
 	\
+	bma_inline void name_ ## _each(name_ *pSelf, bma_each_t pFunc, void *pOptUsrDta) { \
+		bma_HshMp_each(&pSelf->impl, pFunc, pOptUsrDta); \
+	} \
+	\
 	bma_inline void name_ ## _clear(name_ *pSelf) { \
 		bma_HshMp_clear(&pSelf->impl); \
+	}
+
+/*
+Key-only counterpart of bma_HshMp. put returns true for a new key; for a
+duplicate it retains the existing key and destroys the supplied key, just as
+the map does. rmv, clear and dtor destroy stored keys. cntns checks whether
+a key is present. each visits every key in unspecified order; its callback
+must not modify keys or mutate the set.
+The key destructor receives the set's allocator. BMA_DEF_HSHST creates a
+type-safe wrapper with the same operations.
+*/
+typedef struct bma_HshStBcktHdr_ bma_HshStBcktHdr_;
+
+typedef struct bma_HshSt {
+	bma_HshStBcktHdr_ **pBckts;
+	size_t numBckts;
+	size_t size;
+	size_t keySz;
+	size_t keyOffs;
+	size_t bcktSz;
+	bma_dtor_t pKeyDtor;
+	bma_hash_t pKeyHash;
+	bma_eq_t pKeyEq;
+	bma_IMemAlloc *pAlloc;
+#if BMA_DBG
+	const char *pKeyType;
+#endif
+} bma_HshSt;
+
+BMA_DEF void bma_HshSt_ctor_impl(bma_HshSt *pSelf, size_t keySz,
+	bma_dtor_t pKeyDtor, bma_hash_t pKeyHsh, bma_eq_t pKeyEq, bma_IMemAlloc *pAlloc
+	BMA_DBG_OPT_PARAM(const char *pKeyType));
+
+#define bma_HshSt_ctor_ext(pSelf, keyType, pKeyDtor, pKeyHsh, pKeyEq, pAlloc) \
+	bma_HshSt_ctor_impl(pSelf, sizeof(keyType), pKeyDtor, pKeyHsh, pKeyEq, pAlloc \
+		BMA_DBG_OPT_PARAM(#keyType))
+
+#define bma_HshSt_ctor(pSelf, keyType, pKeyDtor, pKeyHsh, pKeyEq) \
+	bma_HshSt_ctor_impl(pSelf, sizeof(keyType), pKeyDtor, pKeyHsh, pKeyEq, \
+		bma_getDfltMemAlloc() BMA_DBG_OPT_PARAM(#keyType))
+
+BMA_DEF void bma_HshSt_dtor(bma_HshSt *pSelf, bma_IMemAlloc *pAlloc);
+#define bma_HshSt_getSz(pSelf) ((const size_t)((pSelf)->size))
+BMA_DEF bma_bool_t bma_HshSt_put_impl(bma_HshSt *pSelf, void *pKey
+	BMA_DBG_OPT_PARAM(const char *pKeyType));
+#define bma_HshSt_put(pSelf, pKey, keyType) \
+	bma_HshSt_put_impl(pSelf, pKey BMA_DBG_OPT_PARAM(#keyType))
+BMA_DEF bma_bool_t bma_HshSt_cntns_impl(bma_HshSt *pSelf, const void *pKey
+	BMA_DBG_OPT_PARAM(const char *pKeyType));
+#define bma_HshSt_cntns(pSelf, pKey, keyType) \
+	bma_HshSt_cntns_impl(pSelf, pKey BMA_DBG_OPT_PARAM(#keyType))
+BMA_DEF bma_bool_t bma_HshSt_rmv_impl(bma_HshSt *pSelf, const void *pKey
+	BMA_DBG_OPT_PARAM(const char *pKeyType));
+#define bma_HshSt_rmv(pSelf, pKey, keyType) \
+	bma_HshSt_rmv_impl(pSelf, pKey BMA_DBG_OPT_PARAM(#keyType))
+BMA_DEF void bma_HshSt_each(bma_HshSt *pSelf, bma_each_t pFunc, void *pOptUsrDta);
+BMA_DEF void bma_HshSt_clear(bma_HshSt *pSelf);
+
+/*
+Split two distinct sets into the common keys and the keys unique to each input.
+Outputs must be distinct, initialized, empty sets or NULL. All sets must have
+compatible key types, hashing and equality. A copier preserves the inputs;
+without one, both inputs are emptied and omitted keys are destroyed. In move
+mode, the self key is used for common keys and the other key is destroyed.
+Moved or copied keys must be compatible with the destination's destructor and
+allocator. The copier constructs a key in uninitialized storage using the
+destination's allocator.
+*/
+BMA_DEF void bma_HshSt_split_impl(bma_HshSt *pSelf, bma_HshSt *pOther, bma_HshSt *pCommon, bma_HshSt *pOnlyInSelf, bma_HshSt *pOnlyInOther, bma_cpy_t copier BMA_DBG_OPT_PARAM(const char *pType));
+#define bma_HshSt_split(pSelf, pOther, pCommon, pOnlyInSelf, pOnlyInOther, copier, type) \
+	bma_HshSt_split_impl(pSelf, pOther, pCommon, pOnlyInSelf, pOnlyInOther, copier BMA_DBG_OPT_PARAM(#type))
+
+
+#define BMA_DEF_HSHST(name_, keyType_, pKeyDtor_, pKeyHsh_, pKeyEq_) \
+	\
+	typedef struct name_ { \
+		bma_HshSt impl; \
+	} name_; \
+	\
+	bma_inline void name_ ## _ctor_ext(name_ *pSelf, bma_IMemAlloc *pAlloc) { \
+		bma_HshSt_ctor_ext(&pSelf->impl, keyType_, pKeyDtor_, pKeyHsh_, pKeyEq_, pAlloc); \
+	} \
+	\
+	bma_inline void name_ ## _ctor(name_ *pSelf) { \
+		bma_HshSt_ctor(&pSelf->impl, keyType_, pKeyDtor_, pKeyHsh_, pKeyEq_); \
+	} \
+	\
+	bma_inline void name_ ## _dtor(name_ *pSelf, bma_IMemAlloc *pAlloc) { \
+		bma_HshSt_dtor(&pSelf->impl, pAlloc); \
+	} \
+	\
+	bma_inline size_t name_ ## _getSz(const name_ *pSelf) { \
+		return bma_HshSt_getSz(&pSelf->impl); \
+	} \
+	\
+	bma_inline bma_bool_t name_ ## _put(name_ *pSelf, keyType_ *pKey) { \
+		return bma_HshSt_put(&pSelf->impl, pKey, keyType_); \
+	} \
+	\
+	bma_inline bma_bool_t name_ ## _cntns(name_ *pSelf, keyType_ const *pKey) { \
+		return bma_HshSt_cntns(&pSelf->impl, pKey, keyType_); \
+	} \
+	\
+	bma_inline bma_bool_t name_ ## _rmv(name_ *pSelf, keyType_ const *pKey) { \
+		return bma_HshSt_rmv(&pSelf->impl, pKey, keyType_); \
+	} \
+	\
+	bma_inline void name_ ## _each(name_ *pSelf, bma_each_t pFunc, void *pOptUsrDta) { \
+		bma_HshSt_each(&pSelf->impl, pFunc, pOptUsrDta); \
+	} \
+	\
+	bma_inline void name_ ## _clear(name_ *pSelf) { \
+		bma_HshSt_clear(&pSelf->impl); \
+	} \
+	\
+	bma_inline void name_ ## _split(name_ *pSelf, name_ *pOther, name_ *pCommon, name_ *pOnlyInSelf, name_ *pOnlyInOther, bma_cpy_t copier) { \
+		bma_HshSt_split(&pSelf->impl, &pOther->impl, pCommon ? &pCommon->impl : NULL, \
+			pOnlyInSelf ? &pOnlyInSelf->impl : NULL, pOnlyInOther ? &pOnlyInOther->impl : NULL, copier, keyType_); \
 	}
 
 
@@ -2129,6 +2257,23 @@ BMA_DEF void bma_HshMp_dtor(bma_HshMp *pSelf, bma_IMemAlloc *pAlloc) {
 #endif
 }
 
+BMA_DEF void bma_HshMp_each(bma_HshMp *pSelf, bma_each_t pFunc, void *pOptUsrDta) {
+	size_t i;
+	bma_assert(pSelf != NULL);
+	bma_assert(pFunc != NULL);
+	for (i = 0; i < pSelf->numBckts; ++i) {
+		bma_HshMpBcktHdr_ *pBucket = pSelf->pBckts[i];
+		char *p;
+		size_t j;
+		if (pBucket == NULL) continue;
+		p = ((char*)pBucket) + BMA_HSHMP_BCKT_HDR_SZ;
+		for (j = 0; j < pBucket->size; ++j) {
+			(*pFunc)(p + pSelf->keyOffs, pOptUsrDta);
+			p += pSelf->bcktSz;
+		}
+	}
+}
+
 BMA_DEF void bma_HshMp_clear(bma_HshMp* pSelf) {
 	size_t i;
 	bma_assert(pSelf != NULL);
@@ -2345,6 +2490,317 @@ BMA_DEF bma_bool_t bma_HshMp_rmv_impl(
 		p += pSelf->bcktSz;
 	}
 	return BMA_FALSE;
+}
+
+struct bma_HshStBcktHdr_ {
+	size_t size;
+	size_t cap;
+};
+
+typedef union bma_HshStBcktHdrSz_ {
+	bma_HshStBcktHdr_ h;
+	bma_max_align_t a;
+} bma_HshStBcktHdrSz_;
+
+#define BMA_HSHST_BCKT_HDR_SZ sizeof(bma_HshStBcktHdrSz_)
+#define BMA_HSHST_BCKT_CNT 8u
+
+BMA_DEF void bma_HshSt_ctor_impl(bma_HshSt *pSelf, size_t keySz,
+	bma_dtor_t pKeyDtor, bma_hash_t pKeyHsh, bma_eq_t pKeyEq, bma_IMemAlloc *pAlloc
+	BMA_DBG_OPT_PARAM(const char *pKeyType)) {
+	bma_assert(pSelf != NULL);
+	bma_assert(keySz > 0);
+	bma_assert(pKeyHsh != NULL);
+	bma_assert(pKeyEq != NULL);
+	bma_assert(pAlloc != NULL);
+	pSelf->pBckts = NULL;
+	pSelf->numBckts = 0;
+	pSelf->size = 0;
+	pSelf->keySz = keySz;
+	pSelf->keyOffs = bma_memgap(sizeof(size_t), keySz);
+	pSelf->bcktSz = bma_memgap(pSelf->keyOffs + keySz, sizeof(bma_max_align_t));
+	pSelf->pKeyDtor = pKeyDtor;
+	pSelf->pKeyHash = pKeyHsh;
+	pSelf->pKeyEq = pKeyEq;
+	pSelf->pAlloc = pAlloc;
+#if BMA_DBG
+	pSelf->pKeyType = pKeyType;
+#endif
+}
+
+BMA_DEF void bma_HshSt_each(bma_HshSt *pSelf, bma_each_t pFunc, void *pOptUsrDta) {
+	size_t i;
+	bma_assert(pSelf != NULL);
+	bma_assert(pFunc != NULL);
+	for (i = 0; i < pSelf->numBckts; ++i) {
+		bma_HshStBcktHdr_ *pBucket = pSelf->pBckts[i];
+		char *p;
+		size_t j;
+		if (pBucket == NULL) continue;
+		p = ((char*)pBucket) + BMA_HSHST_BCKT_HDR_SZ;
+		for (j = 0; j < pBucket->size; ++j) {
+			(*pFunc)(p + pSelf->keyOffs, pOptUsrDta);
+			p += pSelf->bcktSz;
+		}
+	}
+}
+
+BMA_DEF void bma_HshSt_clear(bma_HshSt *pSelf) {
+	size_t i;
+	bma_assert(pSelf != NULL);
+	for (i = 0; i < pSelf->numBckts; ++i) {
+		bma_HshStBcktHdr_ *pBucket = pSelf->pBckts[i];
+		if (pBucket == NULL) continue;
+		if (pSelf->pKeyDtor != NULL) {
+			char *p = ((char*)pBucket) + BMA_HSHST_BCKT_HDR_SZ;
+			size_t j;
+			for (j = 0; j < pBucket->size; ++j) {
+				(*pSelf->pKeyDtor)(p + pSelf->keyOffs, pSelf->pAlloc);
+				p += pSelf->bcktSz;
+			}
+		}
+		pBucket->size = 0;
+	}
+	pSelf->size = 0;
+}
+
+BMA_DEF void bma_HshSt_dtor(bma_HshSt *pSelf, bma_IMemAlloc *pAlloc) {
+	size_t i;
+	bma_assert(pSelf != NULL);
+	(void)pAlloc;
+	bma_HshSt_clear(pSelf);
+	for (i = 0; i < pSelf->numBckts; ++i) {
+		bma_free_ext(pSelf->pAlloc, pSelf->pBckts[i]);
+	}
+	bma_free_ext(pSelf->pAlloc, pSelf->pBckts);
+#if BMA_DBG
+	memset(pSelf, 0xFF, sizeof(*pSelf));
+#endif
+}
+
+static void bma_HshSt_reserve_(bma_HshSt *pSelf, size_t num) {
+	size_t newNumOfBuckets, realSize, i;
+	bma_HshStBcktHdr_ **pNewBuckets;
+	if ((pSelf->size + num) <= (pSelf->numBckts * BMA_HSHST_BCKT_CNT)) return;
+	newNumOfBuckets = pSelf->numBckts == 0 ? BMA_INIT_CAP : pSelf->numBckts;
+	while ((pSelf->size + num) > (newNumOfBuckets * BMA_HSHST_BCKT_CNT)) {
+		newNumOfBuckets = bma_cap_incr(newNumOfBuckets);
+	}
+	pNewBuckets = (bma_HshStBcktHdr_**)(*pSelf->pAlloc->pRllc)(
+		pSelf->pAlloc, NULL, newNumOfBuckets * sizeof(bma_HshStBcktHdr_*), &realSize);
+	newNumOfBuckets = realSize / sizeof(bma_HshStBcktHdr_*);
+	memset(pNewBuckets, 0, newNumOfBuckets * sizeof(bma_HshStBcktHdr_*));
+	for (i = 0; i < pSelf->numBckts; ++i) {
+		bma_HshStBcktHdr_ *pBucket = pSelf->pBckts[i];
+		char *p;
+		size_t j;
+		if (pBucket == NULL) continue;
+		p = ((char*)pBucket) + BMA_HSHST_BCKT_HDR_SZ;
+		for (j = 0; j < pBucket->size; ++j) {
+			size_t bucketIdx = *bma_lndr_cast(size_t, p) % newNumOfBuckets;
+			bma_HshStBcktHdr_ *pNewBucket = pNewBuckets[bucketIdx];
+			char *q;
+			if ((pNewBucket == NULL) || (pNewBucket->size >= pNewBucket->cap)) {
+				bma_bool_t wasNull = (pNewBucket == NULL);
+				size_t cap = wasNull ? BMA_HSHST_BCKT_CNT : bma_cap_incr(pNewBucket->cap);
+				pNewBucket = (bma_HshStBcktHdr_*)(*pSelf->pAlloc->pRllc)(
+					pSelf->pAlloc, pNewBucket, BMA_HSHST_BCKT_HDR_SZ + cap * pSelf->bcktSz, &realSize);
+				if (wasNull) pNewBucket->size = 0;
+				pNewBucket->cap = (realSize - BMA_HSHST_BCKT_HDR_SZ) / pSelf->bcktSz;
+				pNewBuckets[bucketIdx] = pNewBucket;
+			}
+			q = ((char*)pNewBucket) + BMA_HSHST_BCKT_HDR_SZ + pNewBucket->size * pSelf->bcktSz;
+			memcpy(q, p, pSelf->bcktSz);
+			++pNewBucket->size;
+			p += pSelf->bcktSz;
+		}
+		bma_free_ext(pSelf->pAlloc, pBucket);
+	}
+	bma_free_ext(pSelf->pAlloc, pSelf->pBckts);
+	pSelf->pBckts = pNewBuckets;
+	pSelf->numBckts = newNumOfBuckets;
+}
+
+BMA_DEF bma_bool_t bma_HshSt_put_impl(bma_HshSt *pSelf, void *pKey
+	BMA_DBG_OPT_PARAM(const char *pKeyType)) {
+	size_t hashCode, bucketIdx, i, realSize;
+	bma_HshStBcktHdr_ *pBucket;
+	char *p;
+	bma_assert(pSelf != NULL);
+	bma_assert(pKey != NULL);
+#if BMA_DBG
+	bma_assert(strcmp(pKeyType, pSelf->pKeyType) == 0);
+#endif
+	bma_HshSt_reserve_(pSelf, 1u);
+	hashCode = (*pSelf->pKeyHash)(pKey);
+	bucketIdx = hashCode % pSelf->numBckts;
+	pBucket = pSelf->pBckts[bucketIdx];
+	if (pBucket == NULL) {
+		pBucket = (bma_HshStBcktHdr_*)(*pSelf->pAlloc->pRllc)(
+			pSelf->pAlloc, NULL, BMA_HSHST_BCKT_HDR_SZ + BMA_HSHST_BCKT_CNT * pSelf->bcktSz, &realSize);
+		pBucket->size = 0;
+		pBucket->cap = (realSize - BMA_HSHST_BCKT_HDR_SZ) / pSelf->bcktSz;
+		pSelf->pBckts[bucketIdx] = pBucket;
+	}
+	p = ((char*)pBucket) + BMA_HSHST_BCKT_HDR_SZ;
+	for (i = 0; i < pBucket->size; ++i) {
+		if ((*bma_lndr_cast(size_t, p) == hashCode) &&
+			(*pSelf->pKeyEq)(p + pSelf->keyOffs, pKey)) {
+			if (pSelf->pKeyDtor != NULL) (*pSelf->pKeyDtor)(pKey, pSelf->pAlloc);
+			return BMA_FALSE;
+		}
+		p += pSelf->bcktSz;
+	}
+	if (pBucket->size >= pBucket->cap) {
+		size_t cap = bma_cap_incr(pBucket->cap);
+		pBucket = (bma_HshStBcktHdr_*)(*pSelf->pAlloc->pRllc)(
+			pSelf->pAlloc, pBucket, BMA_HSHST_BCKT_HDR_SZ + cap * pSelf->bcktSz, &realSize);
+		pBucket->cap = (realSize - BMA_HSHST_BCKT_HDR_SZ) / pSelf->bcktSz;
+		pSelf->pBckts[bucketIdx] = pBucket;
+	}
+	p = ((char*)pBucket) + BMA_HSHST_BCKT_HDR_SZ + pBucket->size * pSelf->bcktSz;
+	*bma_lndr_cast(size_t, p) = hashCode;
+	memcpy(p + pSelf->keyOffs, pKey, pSelf->keySz);
+	++pBucket->size;
+	++pSelf->size;
+	return BMA_TRUE;
+}
+
+BMA_DEF bma_bool_t bma_HshSt_cntns_impl(bma_HshSt *pSelf, const void *pKey
+	BMA_DBG_OPT_PARAM(const char *pKeyType)) {
+	size_t hashCode, i;
+	bma_HshStBcktHdr_ *pBucket;
+	char *p;
+	bma_assert(pSelf != NULL);
+	bma_assert(pKey != NULL);
+#if BMA_DBG
+	bma_assert(strcmp(pKeyType, pSelf->pKeyType) == 0);
+#endif
+	if (pSelf->numBckts == 0) return BMA_FALSE;
+	hashCode = (*pSelf->pKeyHash)(pKey);
+	pBucket = pSelf->pBckts[hashCode % pSelf->numBckts];
+	if (pBucket == NULL) return BMA_FALSE;
+	p = ((char*)pBucket) + BMA_HSHST_BCKT_HDR_SZ;
+	for (i = 0; i < pBucket->size; ++i) {
+		if ((*bma_lndr_cast(size_t, p) == hashCode) &&
+			(*pSelf->pKeyEq)(p + pSelf->keyOffs, pKey)) return BMA_TRUE;
+		p += pSelf->bcktSz;
+	}
+	return BMA_FALSE;
+}
+
+BMA_DEF bma_bool_t bma_HshSt_rmv_impl(bma_HshSt *pSelf, const void *pKey
+	BMA_DBG_OPT_PARAM(const char *pKeyType)) {
+	size_t hashCode, i;
+	bma_HshStBcktHdr_ *pBucket;
+	char *p;
+	bma_assert(pSelf != NULL);
+	bma_assert(pKey != NULL);
+#if BMA_DBG
+	bma_assert(strcmp(pKeyType, pSelf->pKeyType) == 0);
+#endif
+	if (pSelf->numBckts == 0) return BMA_FALSE;
+	hashCode = (*pSelf->pKeyHash)(pKey);
+	pBucket = pSelf->pBckts[hashCode % pSelf->numBckts];
+	if (pBucket == NULL) return BMA_FALSE;
+	p = ((char*)pBucket) + BMA_HSHST_BCKT_HDR_SZ;
+	for (i = 0; i < pBucket->size; ++i) {
+		if ((*bma_lndr_cast(size_t, p) == hashCode) &&
+			(*pSelf->pKeyEq)(p + pSelf->keyOffs, pKey)) {
+			if (pSelf->pKeyDtor != NULL) (*pSelf->pKeyDtor)(p + pSelf->keyOffs, pSelf->pAlloc);
+			memmove(p, p + pSelf->bcktSz, (pBucket->size - i - 1u) * pSelf->bcktSz);
+			--pBucket->size;
+			--pSelf->size;
+			return BMA_TRUE;
+		}
+		p += pSelf->bcktSz;
+	}
+	return BMA_FALSE;
+}
+
+BMA_DEF void bma_HshSt_splitKey_(bma_HshSt *pSrc, bma_HshSt *pDst, void *pKey,
+	bma_cpy_t copier, void *pCopy BMA_DBG_OPT_PARAM(const char *pType)) {
+	if (pDst != NULL) {
+		if (copier != NULL) {
+			(*copier)(pCopy, pKey, pDst->pAlloc);
+			bma_HshSt_put_impl(pDst, pCopy BMA_DBG_OPT_PARAM(pType));
+		} else {
+			bma_HshSt_put_impl(pDst, pKey BMA_DBG_OPT_PARAM(pType));
+		}
+	} else if (copier == NULL && pSrc->pKeyDtor != NULL) {
+		(*pSrc->pKeyDtor)(pKey, pSrc->pAlloc);
+	}
+}
+
+BMA_DEF void bma_HshSt_split_impl(bma_HshSt *pSelf, bma_HshSt *pOther,
+	bma_HshSt *pCommon, bma_HshSt *pOnlyInSelf, bma_HshSt *pOnlyInOther,
+	bma_cpy_t copier BMA_DBG_OPT_PARAM(const char *pType)) {
+	bma_HshSt *sets[5];
+	size_t i, j;
+	void *pCopy = NULL;
+	bma_assert(pSelf != NULL);
+	bma_assert(pOther != NULL);
+	sets[0] = pSelf;
+	sets[1] = pOther;
+	sets[2] = pCommon;
+	sets[3] = pOnlyInSelf;
+	sets[4] = pOnlyInOther;
+	for (i = 0; i < bma_ary_sz(sets); ++i) {
+		if (sets[i] == NULL) continue;
+		bma_assert(sets[i]->keySz == pSelf->keySz);
+		bma_assert(i < 2u || sets[i]->size == 0u);
+		for (j = 0; j < i; ++j) {
+			bma_assert(sets[i] != sets[j]);
+		}
+#if BMA_DBG
+		bma_assert(strcmp(pType, sets[i]->pKeyType) == 0);
+#endif
+	}
+	if (copier != NULL && (pCommon != NULL || pOnlyInSelf != NULL || pOnlyInOther != NULL)) {
+		pCopy = (*pSelf->pAlloc->pRllc)(pSelf->pAlloc, NULL, pSelf->keySz, NULL);
+	}
+
+	/* Remove other-only keys first, leaving common keys for the self pass. */
+	for (i = 0; i < pOther->numBckts; ++i) {
+		bma_HshStBcktHdr_ *pBucket = pOther->pBckts[i];
+		if (pBucket == NULL) continue;
+		j = 0;
+		while (j < pBucket->size) {
+			char *p = ((char*)pBucket) + BMA_HSHST_BCKT_HDR_SZ + j * pOther->bcktSz;
+			void *pKey = p + pOther->keyOffs;
+			if (bma_HshSt_cntns_impl(pSelf, pKey BMA_DBG_OPT_PARAM(pType))) {
+				++j;
+			} else {
+				bma_HshSt_splitKey_(pOther, pOnlyInOther, pKey, copier, pCopy BMA_DBG_OPT_PARAM(pType));
+				if (copier != NULL) {
+					++j;
+				} else {
+					memmove(p, p + pOther->bcktSz, (pBucket->size - j - 1u) * pOther->bcktSz);
+					--pBucket->size;
+					--pOther->size;
+				}
+			}
+		}
+	}
+	for (i = 0; i < pSelf->numBckts; ++i) {
+		bma_HshStBcktHdr_ *pBucket = pSelf->pBckts[i];
+		char *p;
+		if (pBucket == NULL) continue;
+		p = ((char*)pBucket) + BMA_HSHST_BCKT_HDR_SZ;
+		for (j = 0; j < pBucket->size; ++j) {
+			void *pKey = p + pSelf->keyOffs;
+			bma_HshSt *pDst = bma_HshSt_cntns_impl(pOther, pKey BMA_DBG_OPT_PARAM(pType))
+				? pCommon : pOnlyInSelf;
+			bma_HshSt_splitKey_(pSelf, pDst, pKey, copier, pCopy BMA_DBG_OPT_PARAM(pType));
+			p += pSelf->bcktSz;
+		}
+		if (copier == NULL) pBucket->size = 0;
+	}
+	if (copier == NULL) {
+		pSelf->size = 0;
+		bma_HshSt_clear(pOther);
+	}
+	bma_free_ext(pSelf->pAlloc, pCopy);
 }
 
 
@@ -3720,6 +4176,15 @@ void test_stringBuilder_replace(void) {
 	test_stringBuilder_replaceOne("aaa", "aa", "a", "aa");
 }
 
+static void test_hash_eachKey(void *pKey, void *pUsrDta) {
+	const char *pStr = *(char**)pKey;
+	int *pSeen = (int*)pUsrDta;
+	int bit = strcmp(pStr, "Hello") == 0 ? 1 : 2;
+	BMA_EXPECT(bit == 1 || strcmp(pStr, "Goodbye") == 0);
+	BMA_EXPECT((*pSeen & bit) == 0);
+	*pSeen |= bit;
+}
+
 void test_hashMap_constructDestruct(void) {
 	bma_HshMp h;
 	bma_HshMp_ctor(&h, char*, char*, &bma_memblck_dtor, &bma_memblck_dtor, &bma_strhash, &bma_streq);
@@ -3732,7 +4197,10 @@ void test_hashMap_putGet(void) {
 	char *pValue;
 	char** ppFoundValue;
 	bma_bool_t isNewValue;
+	int seen = 0;
 	bma_HshMp_ctor(&h, char*, char*, &bma_memblck_dtor, &bma_memblck_dtor, &bma_strhash, &bma_streq);
+	bma_HshMp_each(&h, &test_hash_eachKey, &seen);
+	BMA_EXPECT(seen == 0);
 	pKey = bma_strdup("Hello");
 	pValue = bma_strdup("Hallo");
 	isNewValue = bma_HshMp_put(&h, &pKey, &pValue, char*, char*);
@@ -3745,6 +4213,8 @@ void test_hashMap_putGet(void) {
 	pValue = bma_strdup("NewValue");
 	isNewValue = bma_HshMp_put(&h, &pKey, &pValue, char*, char*);
 	BMA_EXPECT(!isNewValue);
+	bma_HshMp_each(&h, &test_hash_eachKey, &seen);
+	BMA_EXPECT(seen == 3);
 	pKey = (char*)"Hello";
 	ppFoundValue = bma_HshMp_get(&h, &pKey, char*, char*);
 	BMA_EXPECT(ppFoundValue != NULL);
@@ -3786,6 +4256,93 @@ void test_hashMap_manyElements(void) {
 		BMA_EXPECT(*pFoundValue == (int)i);
 	}
 	bma_HshMp_dtor(&h, NULL);
+}
+
+BMA_DEF_HSHST(test_StrHshSt, char*, &bma_memblck_dtor, &bma_strhash, &bma_streq)
+
+void test_hashSet_putCntns(void) {
+	test_StrHshSt h;
+	char *pKey;
+	int seen = 0;
+	test_StrHshSt_ctor(&h);
+	test_StrHshSt_each(&h, &test_hash_eachKey, &seen);
+	BMA_EXPECT(seen == 0);
+	pKey = (char*)"Hello";
+	BMA_EXPECT(!test_StrHshSt_cntns(&h, &pKey));
+	pKey = bma_strdup("Hello");
+	BMA_EXPECT(test_StrHshSt_put(&h, &pKey));
+	pKey = bma_strdup("Goodbye");
+	BMA_EXPECT(test_StrHshSt_put(&h, &pKey));
+	pKey = bma_strdup("Hello");
+	BMA_EXPECT(!test_StrHshSt_put(&h, &pKey));
+	BMA_EXPECT(test_StrHshSt_getSz(&h) == 2u);
+	test_StrHshSt_each(&h, &test_hash_eachKey, &seen);
+	BMA_EXPECT(seen == 3);
+	pKey = (char*)"Hello";
+	BMA_EXPECT(test_StrHshSt_cntns(&h, &pKey));
+	BMA_EXPECT(test_StrHshSt_rmv(&h, &pKey));
+	BMA_EXPECT(!test_StrHshSt_cntns(&h, &pKey));
+	pKey = (char*)"Goodbye";
+	BMA_EXPECT(test_StrHshSt_cntns(&h, &pKey));
+	test_StrHshSt_clear(&h);
+	BMA_EXPECT(test_StrHshSt_getSz(&h) == 0u);
+	BMA_EXPECT(!test_StrHshSt_cntns(&h, &pKey));
+	test_StrHshSt_dtor(&h, NULL);
+}
+
+static bma_IMemAlloc *test_copyAlloc[3];
+
+static void test_copySetString(void *pDst, const void *pSrc, bma_IMemAlloc *pAlloc) {
+	const char *pStr = *(char* const*)pSrc;
+	size_t index = strcmp(pStr, "common") == 0 ? 0u : (strcmp(pStr, "self") == 0 ? 1u : 2u);
+	test_copyAlloc[index] = pAlloc;
+	*(char**)pDst = bma_strdup_ext(pStr, pAlloc);
+}
+
+void test_hashSet_split(void) {
+	test_StrHshSt self, other, common, onlySelf, onlyOther;
+	bma_IMemAlloc commonAlloc, selfAlloc, otherAlloc;
+	char *pKey;
+	commonAlloc = selfAlloc = otherAlloc = bma_dfltMemAlloc;
+	test_StrHshSt_ctor(&self);
+	test_StrHshSt_ctor(&other);
+	test_StrHshSt_ctor_ext(&common, &commonAlloc);
+	test_StrHshSt_ctor_ext(&onlySelf, &selfAlloc);
+	test_StrHshSt_ctor_ext(&onlyOther, &otherAlloc);
+	pKey = bma_strdup("common"); test_StrHshSt_put(&self, &pKey);
+	pKey = bma_strdup("self"); test_StrHshSt_put(&self, &pKey);
+	pKey = bma_strdup("common"); test_StrHshSt_put(&other, &pKey);
+	pKey = bma_strdup("other"); test_StrHshSt_put(&other, &pKey);
+
+	test_StrHshSt_split(&self, &other, NULL, NULL, NULL, &test_copySetString);
+	test_StrHshSt_split(&self, &other, &common, &onlySelf, &onlyOther, &test_copySetString);
+	BMA_EXPECT(test_copyAlloc[0] == &commonAlloc && test_copyAlloc[1] == &selfAlloc && test_copyAlloc[2] == &otherAlloc);
+	BMA_EXPECT(test_StrHshSt_getSz(&self) == 2u && test_StrHshSt_getSz(&other) == 2u);
+	BMA_EXPECT(test_StrHshSt_getSz(&common) == 1u && test_StrHshSt_getSz(&onlySelf) == 1u && test_StrHshSt_getSz(&onlyOther) == 1u);
+	pKey = (char*)"common"; BMA_EXPECT(test_StrHshSt_cntns(&common, &pKey));
+	pKey = (char*)"self"; BMA_EXPECT(test_StrHshSt_cntns(&onlySelf, &pKey));
+	pKey = (char*)"other"; BMA_EXPECT(test_StrHshSt_cntns(&onlyOther, &pKey));
+	test_StrHshSt_clear(&common);
+	test_StrHshSt_clear(&onlySelf);
+	test_StrHshSt_clear(&onlyOther);
+
+	test_StrHshSt_split(&self, &other, &common, &onlySelf, &onlyOther, NULL);
+	BMA_EXPECT(test_StrHshSt_getSz(&self) == 0u && test_StrHshSt_getSz(&other) == 0u);
+	BMA_EXPECT(test_StrHshSt_getSz(&common) == 1u && test_StrHshSt_getSz(&onlySelf) == 1u && test_StrHshSt_getSz(&onlyOther) == 1u);
+	pKey = (char*)"common"; BMA_EXPECT(test_StrHshSt_cntns(&common, &pKey));
+	pKey = (char*)"self"; BMA_EXPECT(test_StrHshSt_cntns(&onlySelf, &pKey));
+	pKey = (char*)"other"; BMA_EXPECT(test_StrHshSt_cntns(&onlyOther, &pKey));
+	pKey = bma_strdup("self"); test_StrHshSt_put(&self, &pKey);
+	pKey = bma_strdup("other"); test_StrHshSt_put(&other, &pKey);
+	pKey = bma_strdup("common"); test_StrHshSt_put(&self, &pKey);
+	pKey = bma_strdup("common"); test_StrHshSt_put(&other, &pKey);
+	test_StrHshSt_split(&self, &other, NULL, NULL, NULL, NULL);
+	BMA_EXPECT(test_StrHshSt_getSz(&self) == 0u && test_StrHshSt_getSz(&other) == 0u);
+	test_StrHshSt_dtor(&self, NULL);
+	test_StrHshSt_dtor(&other, NULL);
+	test_StrHshSt_dtor(&common, NULL);
+	test_StrHshSt_dtor(&onlySelf, NULL);
+	test_StrHshSt_dtor(&onlyOther, NULL);
 }
 
 void test_StrTree(void) {
@@ -3961,6 +4518,8 @@ BMA_MAIN(argc, argv) {
 	BMA_TEST(test_hashMap_constructDestruct);
 	BMA_TEST(test_hashMap_putGet);
 	BMA_TEST(test_hashMap_manyElements);
+	BMA_TEST(test_hashSet_putCntns);
+	BMA_TEST(test_hashSet_split);
 	BMA_TEST(test_StrTree);
 #if BMA_IS_WINDOWS
 	BMA_TEST(test_utf16ToUtf8Len);

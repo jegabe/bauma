@@ -160,7 +160,7 @@ BMA_DEF void bma_Wk_dec(bma_Wk *pSelf);
 	} \
 	\
 	bma_inline datatype_ *name_ ## _get(name_ *pSelf) { \
-		return (datatype_*)bma_Shrd_get(&pSelf->impl, datatype_); \
+		return bma_Shrd_get(&pSelf->impl, datatype_); \
 	} \
 	\
 	bma_inline void name_ ## _inc(name_ *pSelf) { \

@@ -254,21 +254,15 @@ BMA_DEF size_t bma_numCores(void);
 /*!
 \brief Function type to be executed using bma_prllel.
 The function is called with a pointer to the current task popped from the stack of tasks to process it.
-The function can create sub-tasks by locking pMtx, pushing new tasks onto pTasks and unlocking the mutex again.
-If it does so, it should also attempt to work on the newest task pushed onto the stack for the case no other thread is
-ready.
-The mutex which is injected can be used for two different scenarions:
-- To view into pTasks vector to push new tasks or to pop tasks the function has pushed before
-- To synchronize access to pTaskUsrData
-So, when a result needs to be collected, the mutex can also be locked, result written via pTaskUsrData and then unlocked again
-\param pCrrntTask pointer to a task popped from the stack of tasks. The function should never pop items by its own.
+The mutex which is injected can be used to synchronize access to pTaskUsrData.
+So, when a result needs to be collected, the mutex can be locked, result written via pTaskUsrData and then unlocked.
+\param pCrrntTask pointer to a task popped from the stack of tasks
 \param pTaskUsrData Optional context passed via pTaskUsrData in bma_prllel
-\param pMtx Mutex which can be either utilized to inspect pTasks or to sync. access to pTaskUsrData
-\param pTasks The remaining tasks. The function can push additional workload (under locked pMtx) but must never attempt to pop items off
+\param pMtx Mutex which can be used to synchronize access to pTaskUsrData
 \return BMA_TRUE for successful task execution, BMA_FALSE for errors. In either case, the optional destructor for a task item is run
         automatically
 */
-typedef bma_bool_t (*bma_prllel_task_t)(void *pCrrntTask, void *pTaskUsrData, bma_Mtx *pMtx, bma_Vec *pTasks);
+typedef bma_bool_t (*bma_prllel_task_t)(void *pCrrntTask, void *pTaskUsrData, bma_Mtx *pMtx);
 
 /*!
 \brief Execute tasks in parallel using multiple threads, trying to maximize CPU core usage.
@@ -282,22 +276,16 @@ of the pTasks vector properly for clean-up.
 The vector of tasks has undefined element type. This is on purpose: The user can define his own type
 the threads should process.
 When no multithreading is available, this function just processes items sequentially on one thread.
-The pTaskFunc is also allowed to put additional work items on the stack when locking the passed mutex,
-but then has to ensure that it also will pop work items when there is free time. Regardless of that,
-the current work task (first parameter) must be worked on.
 \param pTasks Vector used as a stack (LIFO) of work load. Can be of any type, only pTaskFunc needs
        to be able to deal with the exact type
-\param pTaskFunc Function for processing a task, potentially called from multiple threads
-\param pTaskUsrData Optional user data passed to pTaskFunc, for instance for collecting the task results
-\param canWrkIncrse If BMA_TRUE, this indicates that pTaskFunc might add additional work items to the stack and
-       so this function attempts to allocate as many threads as possible, even if only few (less) work items
-       are on the stack. If BMA_FALSE, the function only allocates as many threads as needed to perform the task,
-       e.g. for two work items on the stack only one additional thread to the current one. For most cases,
-       BMA_FALSE will be the right value to pass.
+\param pTaskFunc Function for processing a task, potentially called from multiple threads at the same time
+\param pTaskUsrData Optional user data passed to pTaskFunc, for instance for collecting the task results.
+       When this is a shared resource to be accessed, the passed mutex to the call-back function can
+       be used to synchronize access to this pointer.
 \return BMA_TRUE when all pTaskFunc calls returned BMA_TRUE. BMA_FALSE when one of the function calls
        returned BMA_FALSE
 */
-BMA_DEF bma_bool_t bma_prllel(bma_Vec *pTasks, bma_prllel_task_t pTaskFunc, void *pTaskUsrData, bma_bool_t canWrkIncrse);
+BMA_DEF bma_bool_t bma_prllel(bma_Vec *pTasks, bma_prllel_task_t pTaskFunc, void *pTaskUsrData);
 
 #ifdef __cplusplus
 	} /* extern "C" */
@@ -821,7 +809,7 @@ static void bma_prllel_thrd_fnc(void *pUsrData) {
 			goto out;
 		}
 		/* Must be executed outside mutex lock */
-		ok = (pData->pTaskFunc)(pCrrntTask, pData->pTaskUsrData, pData->pMtx, pData->pTasks);
+		ok = (pData->pTaskFunc)(pCrrntTask, pData->pTaskUsrData, pData->pMtx);
 		if (pData->pTasks->pElemDtor != NULL) {
 			(*pData->pTasks->pElemDtor)(pCrrntTask, pData->pTasks->pAlloc);
 		}
@@ -844,7 +832,7 @@ out:
 
 #endif
 
-BMA_DEF bma_bool_t bma_prllel(bma_Vec *pTasks, bma_prllel_task_t pTaskFunc, void *pTaskUsrData, bma_bool_t canWrkIncrse) {
+BMA_DEF bma_bool_t bma_prllel(bma_Vec *pTasks, bma_prllel_task_t pTaskFunc, void *pTaskUsrData) {
 	size_t i;
 	size_t numCores;
 	size_t numThrds;
@@ -863,15 +851,7 @@ BMA_DEF bma_bool_t bma_prllel(bma_Vec *pTasks, bma_prllel_task_t pTaskFunc, void
 	bma_ThrdVec_ctor(&thrds);
 	while(thrdUsrData.ok && (bma_Vec_getSz(pTasks) > 0)) {
 		/* -1 because the current thread will also do work */
-		if (canWrkIncrse) {
-			/* Possibly more additional threads than work items,
-			   ignoring size of pTasks */
-			numThrds = numCores - 1U;
-		}
-		else {
-			/* Only what is meaningful */
-			numThrds = bma_min(numCores, bma_Vec_getSz(pTasks)) - 1U;
-		}
+		numThrds = bma_min(numCores, bma_Vec_getSz(pTasks)) - 1U;
 		bma_ThrdVec_rsrv(&thrds, numThrds);
 		for (i=0; i<numThrds; ++i) {
 			bma_Thrd thrd;
@@ -1035,10 +1015,9 @@ void test_mtx(void) {
 	#endif
 }
 
-static bma_bool_t test_fnc_prllel_addInts(void *pCrrntTask, void *pTaskUsrData, bma_Mtx *pMtx, bma_Vec *pTasks) {
+static bma_bool_t test_fnc_prllel_addInts(void *pCrrntTask, void *pTaskUsrData, bma_Mtx *pMtx) {
 	int* pInt = (int *)pCrrntTask;
 	int* pResult = (int *)pTaskUsrData;
-	(void)pTasks;
 	bma_Mtx_lck(pMtx);
 	*pResult += *pInt;
 	bma_Mtx_unlck(pMtx);
@@ -1061,136 +1040,13 @@ void test_prllel_addInts(void) {
 		bma_Vec_appnd(&ints, int, &i);
 	}
 	/* sum all ints in the vec using multiple threads */
-	ok = bma_prllel(&ints, &test_fnc_prllel_addInts, &result, BMA_FALSE);
+	ok = bma_prllel(&ints, &test_fnc_prllel_addInts, &result);
 	BMA_EXPECT(ok);
 	BMA_EXPECT(bma_Vec_getSz(&ints) == 0);
 	bma_Vec_dtor(&ints, NULL);
 	BMA_EXPECT(result == expected);
 #undef BMA_NUM
 }
-
-static size_t bma_longHash(const void *pLong) {
-	return (size_t)*(const long *)pLong;
-}
-
-static bma_bool_t bma_longEq(const void* pLhs, const void *pRhs) {
-	return (*(const long *)pLhs) == (*(const long *)pRhs);
-}
-
-static bma_bool_t test_fnc_prllel_fbncci(void *pCrrntTask, void *pTaskUsrData, bma_Mtx *pMtx, bma_Vec *pTasks) {
-	long nthFib = *(int*)pCrrntTask;
-	long nthMin1;
-	long nthMin2;
-	long *pValNthMin1;
-	long *pValNthMin2;
-	size_t i;
-	bma_bool_t hasValue;
-	bma_HshMp* pClcltdFbs = (bma_HshMp*)pTaskUsrData;
-	bma_assert(nthFib >= 0);
-	if ((nthFib >= 0) && (nthFib <= 1)) {
-		/* fib(0) == 0 and fib(1) == 1 */
-		bma_Mtx_lck(pMtx);
-		bma_HshMp_put(pClcltdFbs, &nthFib, &nthFib, long, long);
-		bma_Mtx_unlck(pMtx);
-		return BMA_TRUE;
-	}
-	nthMin1 = nthFib - 1;
-	nthMin2 = nthFib - 2;
-	/* To solve the nTh we have to solve the (n-1 th),
-	   so we add that as subtask to show how this all works */
-	bma_Mtx_lck(pMtx);
-	hasValue = BMA_FALSE;
-	for (i=0; i<bma_Vec_getSz(pTasks); ++i) {
-		if (*bma_Vec_at(pTasks, i, long) == nthMin1) {
-			hasValue = BMA_TRUE;
-			break;
-		}
-	}
-	if (!hasValue) {
-		bma_Vec_appnd(pTasks, long, &nthMin1);
-	}
-	bma_Mtx_unlck(pMtx);
-	for (;;) {
-		/* while other threads are working, this thread can also do work */
-		bma_sleepMs(1);
-		bma_Mtx_lck(pMtx);
-		/* First try to solve the current task before working on subtasks */
-		pValNthMin1 = bma_HshMp_get(pClcltdFbs, &nthMin1, long, long);
-		pValNthMin2 = bma_HshMp_get(pClcltdFbs, &nthMin2, long, long);
-		if ((pValNthMin1 != NULL) && (pValNthMin2 != NULL)) {
-			/* task now solvable */
-			long sum = *pValNthMin1 + *pValNthMin2;
-			bma_HshMp_put(pClcltdFbs, &nthFib, &sum, long, long);
-			bma_Mtx_unlck(pMtx);
-			/* This job is done */
-			return BMA_TRUE;
-		}
-		if (nthFib == 2u) {
-			bma_HshMp_put(pClcltdFbs, &nthMin2, &nthMin2, long, long);
-			bma_HshMp_put(pClcltdFbs, &nthMin1, &nthMin1, long, long);
-			bma_Mtx_unlck(pMtx);
-			continue;
-		}
-		if (bma_Vec_getSz(pTasks) > 0) {
-			long subTsk;
-			/* pop sub-task from stack and work on it */
-			bma_Vec_rmv(pTasks, (bma_Vec_getSz(pTasks) - 1U), &subTsk, long);
-			bma_Mtx_unlck(pMtx);
-			bma_sleepMs(1);
-			test_fnc_prllel_fbncci(&subTsk, pTaskUsrData, pMtx, pTasks);
-		}
-		else {
-			bma_Mtx_unlck(pMtx);
-			/* no work to do but have to wait for others to finish their work */
-			bma_sleepMs(1);
-		}
-	}
-	return BMA_TRUE; /* NOLINT: Unreachable code */
-}
-
-void test_prllel_fbncci(void) {
-	/*
-	A really bad and horrible way of calculating fibs, but
-	this shows how a task can add sub-tasks while executing one,
-	collaborating with other threads to solve a problem
-	*/
-#define BMA_NUM 40 /* th fibonacci number to calculate */
-	bma_bool_t ok;
-	bma_Vec tasks;
-	bma_HshMp clcltdFibs;
-	long i;
-	bma_Vec_ctor(&tasks, long, NULL);
-	/* Hashmap of already calculated fibonacci numbers */
-	bma_HshMp_ctor(&clcltdFibs, long, long, NULL, NULL, &bma_longHash, &bma_longEq);
-	i = BMA_NUM;
-	bma_Vec_appnd(&tasks, long, &i); /* task is calculating that fibonacci number */
-	ok = bma_prllel(&tasks, &test_fnc_prllel_fbncci, &clcltdFibs, BMA_TRUE);
-	BMA_EXPECT(ok);
-	BMA_EXPECT(bma_HshMp_getSz(&clcltdFibs) == (BMA_NUM + 1));
-	/* Check if calculation was done right */
-	for (i=0; i<=BMA_NUM; ++i) {
-		long expected;
-		switch(i) {
-		case 0: expected = 0; break;
-		case 1: expected = 1; break;
-		default: {
-			long iMin1 = i - 1;
-			long iMin2 = i - 2;
-			expected = *bma_HshMp_get(&clcltdFibs, &iMin1, long, long) + 
-				   *bma_HshMp_get(&clcltdFibs, &iMin2, long, long);
-			break;
-		}
-		}
-		long *pVal = bma_HshMp_get(&clcltdFibs, &i, long, long);
-		BMA_EXPECT(pVal != NULL);
-		BMA_EXPECT(*pVal == expected);
-	}
-	bma_HshMp_dtor(&clcltdFibs, NULL);
-	bma_Vec_dtor(&tasks, NULL);
-#undef BMA_NUM
-}
-
-
 
 #ifdef __cplusplus
 	} /* extern "C" */
@@ -1202,7 +1058,6 @@ BMA_MAIN(argc, argv) {
 	BMA_TEST(test_shrd_snglThrd);
 	BMA_TEST(test_mtx);
 	BMA_TEST(test_prllel_addInts);
-	BMA_TEST(test_prllel_fbncci);
 	printf("All tests passed.\n");
 	fflush(stdout);
 	return 0;

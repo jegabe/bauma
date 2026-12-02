@@ -104,10 +104,10 @@ void mainClnUp(void *pClnUpUsrData) {
 }
 
 bma_bool_t build(void) {
-	bma_DirEntSet v;
-	bma_DirEntSet_ctor(&v);
+	bma_FlNmSet v;
+	bma_FlNmSet_ctor(&v);
 	bma_scnFrFles("C:\\projects\\bauma", &v, BMA_TRUE, NULL, NULL);
-	bma_DirEntSet_dtor(&v, NULL);
+	bma_FlNmSet_dtor(&v, NULL);
 
 	bma_bool_t result = BMA_FALSE;
 	bma_StrBldr path;

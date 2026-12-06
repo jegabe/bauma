@@ -504,11 +504,8 @@ BMA_DEF void bma_Env_get(bma_Env *pEnv, const char *pName, bma_StrBldr *pOutValu
 		len = (size_t)(pEq - p);
 		/* Windows env var names are case insensitive */
 		if (bma_Env_compareNames(p, len, pWideName, wideNameLen) == 0) {
-			char *pVal;
 			++pEq; /* skip "=" to go to value */
-			pVal = bma_wStrDup(pEq);
-			bma_StrBldr_appndStr(pOutValue, pVal);
-			bma_free(pVal);
+			bma_StrBldr_appndUtf16(pOutValue, pEq);
 			goto out;
 		}
 	}

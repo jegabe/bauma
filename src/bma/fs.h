@@ -200,22 +200,19 @@ BMA_DEF bma_bool_t bma_getHomeDir(bma_StrBldr* pOut) {
 	#if BMA_IS_WINDOWS
 		DWORD res;
 		size_t i;
-		wchar_t *pContent;
-		char *p;
 		bma_IMemAlloc *pAlloc = bma_getDfltMemAlloc();
 		const wchar_t *const kNames[] = {
 			L"HOME", L"USERPROFILE"
 		};
 		for(i=0; i<bma_ary_sz(kNames); ++i) {
 			const wchar_t *pName = kNames[i];
+			wchar_t* pContent;
 			res = GetEnvironmentVariableW(pName, NULL, 0);
 			if (res == 0) continue;
 			pContent = (*pAlloc->pRllc)(pAlloc, NULL, (size_t)res * sizeof(wchar_t), NULL);
 			(void)GetEnvironmentVariableW(pName, pContent, res);
-			p = bma_wStrDup(pContent);
-			(void)(*pAlloc->pRllc)(pAlloc, pContent, 0, NULL);
-			bma_StrBldr_appndStr(pOut, p);
-			(void)(*pAlloc->pRllc)(pAlloc, p, 0, NULL);
+			bma_StrBldr_appndUtf16(pOut, pContent);
+			bma_free_ext(pAlloc, pContent);
 			return BMA_TRUE;
 		}
 		return BMA_FALSE;
@@ -234,16 +231,13 @@ BMA_DEF bma_bool_t bma_getCwd(bma_StrBldr* pOut) {
 		DWORD res;
 		size_t i;
 		wchar_t *pContent;
-		char *p;
 		bma_IMemAlloc *pAlloc = bma_getDfltMemAlloc();
 		res = GetCurrentDirectoryW(0, NULL);
 		if (res == 0) return BMA_FALSE;
 		pContent = (*pAlloc->pRllc)(pAlloc, NULL, (size_t)res * sizeof(wchar_t), NULL);
 		(void)GetCurrentDirectoryW(res, pContent);
-		p = bma_wStrDup(pContent);
+		bma_StrBldr_appndUtf16(pOut, pContent);
 		bma_free_ext(pAlloc, pContent);
-		bma_StrBldr_appndStr(pOut, p);
-		bma_free(p);
 		return BMA_TRUE;
 	#elif BMA_IS_POSIX
 		bma_StrBldr_rsz(pOut, 256U); /* initial buffer size */

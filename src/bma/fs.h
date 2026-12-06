@@ -80,6 +80,7 @@ BMA_DEF void bma_leavPthUtf16(bma_Utf16StrBldr* pSubPth);
 #endif
 
 BMA_DEF bma_bool_t bma_isFile(const char *pPath);
+BMA_DEF bma_bool_t bma_isDir(const char *pPath);
 
 BMA_DEF bma_bool_t bma_scnFrFles(const char *pPath, bma_FlNmSet* pOut, bma_bool_t recursive, bma_dirEntFltr_t pFltr, void *pFltrUsrDta);
 
@@ -324,7 +325,6 @@ BMA_DEF void bma_leavPthUtf16(bma_Utf16StrBldr* pSubPth) {
 
 #endif
 
-
 BMA_DEF bma_bool_t bma_isFile(const char *pPath) {
 #if BMA_IS_WINDOWS
 	wchar_t *pWidePath;
@@ -347,6 +347,36 @@ BMA_DEF bma_bool_t bma_isFile(const char *pPath) {
 		return BMA_FALSE;
 	}
 	if (S_ISREG(st.st_mode)) {
+		return BMA_TRUE;
+	}
+	return BMA_FALSE;
+#else
+	#error "Unsupported platform"
+#endif
+}
+
+BMA_DEF bma_bool_t bma_isDir(const char *pPath) {
+#if BMA_IS_WINDOWS
+	wchar_t *pWidePath;
+	DWORD attr;
+	bma_assert(pPath != NULL);
+	pWidePath = bma_strWdup(pPath);
+	attr = GetFileAttributesW(pWidePath);
+	bma_free(pWidePath);
+	if (attr == INVALID_FILE_ATTRIBUTES) {
+		return BMA_FALSE;
+	}
+	if (attr & FILE_ATTRIBUTE_DIRECTORY) {
+		return BMA_TRUE;
+	}
+	return BMA_FALSE;
+#elif BMA_IS_POSIX
+	struct stat st;
+	bma_assert(pPath != NULL);
+	if (stat(pPath, &st) != 0) {
+		return BMA_FALSE;
+	}
+	if (S_ISDIR(st.st_mode)) {
 		return BMA_TRUE;
 	}
 	return BMA_FALSE;

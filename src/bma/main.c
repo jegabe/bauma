@@ -103,16 +103,126 @@ void mainClnUp(void *pClnUpUsrData) {
 	bma_Log_clnup();
 }
 
-bma_bool_t build(void) {
-	bma_FlNmSet v;
-	bma_FlNmSet_ctor(&v);
-	bma_scnFrFles("C:\\projects\\bauma", &v, BMA_TRUE, NULL, NULL);
-	bma_FlNmSet_dtor(&v, NULL);
+bma_bool_t bma_fltrDirs(const bma_DirEnt *pEnt, void *pOptUsrDta) {
+	(void)pOptUsrDta;
+	bma_assert(pEnt != NULL);
+	return (pEnt->type == BMA_DIR_ENT_TYPE_DIR);
+}
 
-	bma_bool_t result = BMA_FALSE;
+bma_bool_t bma_fltrSrcFls(const bma_DirEnt *pEnt, void *pOptUsrDta) {
+	(void)pOptUsrDta;
+	bma_assert(pEnt != NULL);
+	if (pEnt->type != BMA_DIR_ENT_TYPE_FILE) return BMA_FALSE;
+	return (bma_endsWth(pEnt->pName, ".c") ||
+	        bma_endsWth(pEnt->pName, ".cpp") ||
+	        bma_endsWth(pEnt->pName, ".cxx"));
+}
+
+void bma_appndEachFlNmToStrBldr(void *pCurrentElement, void *pOptUsrDta) {
+	char** ppFlNm = (char**)pCurrentElement;
+	bma_StrBldr *pDst = (bma_StrBldr*)pOptUsrDta;
+	bma_assert(ppFlNm != NULL);
+	bma_assert(*ppFlNm != NULL);
+	bma_assert(pDst != NULL);
+	bma_StrBldr_appndStr(pDst, *ppFlNm);
+}
+
+
+void bma_getPrjNmFromSrcSubDir(bma_StrBldr *pOut, const char *pSrcDir) {
+	bma_FlNmSet set;
+	bma_assert(pOut != NULL);
+	bma_assert(pSrcDir != NULL);
+	bma_FlNmSet_ctor(&set);
+	bma_scnFrFles(pSrcDir, &set, BMA_FALSE, &bma_fltrDirs, NULL);
+	if (bma_FlNmSet_getSz(&set) != 1U) {
+		bma_StrBldr_clear(pOut);
+		goto out;
+	}
+	bma_FlNmSet_each(&set, &bma_appndEachFlNmToStrBldr, pOut);
+out:
+	bma_FlNmSet_dtor(&set, NULL);
+}
+
+bma_bool_t bma_isVldPrjNm(const char *pPrjNm) {
+	bma_assert(pPrjNm != NULL);
+	while(*pPrjNm != '\0') {
+		char c = *pPrjNm;
+		if (!((c >= 'A' && c <= 'Z') ||
+		      (c >= 'a' && c <= 'z') ||
+		      (c >= '0' && c <= '9') ||
+		      (c == '_') ||
+		      (c == '-'))) return BMA_FALSE;
+		++pPrjNm;
+	}
+	return BMA_TRUE;
+}
+
+typedef unsigned int bma_PrjTp;
+
+#define BMA_PRJ_TP_INVLD        ((bma_PrjTp)0)
+#define BMA_PRJ_TP_HDR_ONLY_LIB ((bma_PrjTp)1)
+#define BMA_PRJ_TP_STTC_LIB     ((bma_PrjTp)2)
+#define BMA_PRJ_TP_DMC_LIB      ((bma_PrjTp)3)
+#define BMA_PRJ_TP_APPLCTN      ((bma_PrjTp)4)
+#define BMA_PRJ_TP_NUM          ((bma_PrjTp)5)
+
+bma_bool_t bma_hsMainCFl(const char *pSrcFldr, const char *pPrjNm) {
 	bma_StrBldr path;
+	bma_bool_t rslt;
+	bma_assert(pSrcFldr != NULL);
+	bma_assert(pPrjNm != NULL);
+	bma_StrBldr_ctor(&path);
+	bma_StrBldr_appndStr(&path, pSrcFldr);
+	bma_entrPth(&path, pPrjNm);
+	bma_entrPth(&path, "main.c");
+	rslt = bma_isFile(bma_StrBldr_getStr(&path));
+	bma_StrBldr_dtor(&path, NULL);
+	return rslt;
+}
+
+bma_bool_t bma_hsMainCppFl(const char *pSrcFldr, const char *pPrjNm) {
+	bma_StrBldr path;
+	bma_bool_t rslt = BMA_FALSE;
+	bma_assert(pSrcFldr != NULL);
+	bma_assert(pPrjNm != NULL);
+	bma_StrBldr_ctor(&path);
+	bma_StrBldr_appndStr(&path, pSrcFldr);
+	bma_entrPth(&path, pPrjNm);
+	bma_entrPth(&path, "main.cpp");
+	if (bma_isFile(bma_StrBldr_getStr(&path))) {
+		rslt = BMA_TRUE;
+		goto out;
+	}
+	bma_leavPth(&path);
+	bma_entrPth(&path, "main.cc");
+	if (bma_isFile(bma_StrBldr_getStr(&path))) {
+		rslt = BMA_TRUE;
+		goto out;
+	}
+	bma_leavPth(&path);
+	bma_entrPth(&path, "main.cxx");
+	if (bma_isFile(bma_StrBldr_getStr(&path))) {
+		rslt = BMA_TRUE;
+		goto out;
+	}
+out:
+	bma_StrBldr_dtor(&path, NULL);
+	return rslt;
+}
+
+bma_bool_t build(void) {
+	bma_bool_t result = BMA_FALSE;
+	bma_PrjTp prjTp = BMA_PRJ_TP_INVLD;
+	bma_bool_t isCpp = BMA_FALSE;
+	bma_StrBldr path;
+	bma_StrBldr cwd;
+	bma_StrBldr prjNm;
+	bma_FlNmSet srcFls;
 	bma_NjNode *pRoot = NULL;
 	bma_StrBldr_ctor(&path);
+	bma_StrBldr_ctor(&cwd);
+	bma_StrBldr_ctor(&prjNm);
+	bma_FlNmSet_ctor(&srcFls);
 	if (!bma_getHomeDir(&path)) {
 		fprintf(stderr, "Could not determine home directory.\n");
 		fflush(stderr);
@@ -127,14 +237,50 @@ bma_bool_t build(void) {
 	}
 	pRoot = bma_rdNjFile(bma_StrBldr_getStr(&path));
 	bma_StrBldr_clear(&path);
-	if (!bma_getCwd(&path)) {
+	if (!bma_getCwd(&cwd)) {
 		fprintf(stderr, "Could not determine current working directory.\n");
 		fflush(stderr);
 		goto out;
 	}
+	bma_StrBldr_appndStrN(&path, bma_StrBldr_getStr(&cwd), bma_StrBldr_getSz(&cwd));
+	bma_entrPth(&path, "src");
+	if (!bma_isDir(bma_StrBldr_getStr(&path))) {
+		fprintf(stderr, "'src/' subdirectory not found.\n");
+		fflush(stderr);
+		goto out;
+	}
+	bma_getPrjNmFromSrcSubDir(&prjNm, bma_StrBldr_getStr(&path));
+	if (bma_StrBldr_getSz(&prjNm) == 0) {
+		fprintf(stderr, "Can't extract project name from 'src/' sub directory name' .\n");
+		fflush(stderr);
+		goto out;
+	}
+	if (!bma_isVldPrjNm(bma_StrBldr_getStr(&prjNm))) {
+		fprintf(stderr, "'%s' is not a valid project name. It must consist of [A-Za-z0-9_-] characters'\n", bma_StrBldr_getStr(&prjNm));
+		fflush(stderr);
+		goto out;
+	}
+	if (bma_hsMainCFl(bma_StrBldr_getStr(&path), bma_StrBldr_getStr(&prjNm))) {
+		prjTp = BMA_PRJ_TP_APPLCTN;
+		isCpp = BMA_FALSE;
+	}
+	else if (bma_hsMainCppFl(bma_StrBldr_getStr(&path), bma_StrBldr_getStr(&prjNm))) {
+		prjTp = BMA_PRJ_TP_APPLCTN;
+		isCpp = BMA_FALSE;
+	}
+	else {
+		fprintf(stderr, "Can't figure out project type for project '%s'\n", bma_StrBldr_getStr(&prjNm));
+		fflush(stderr);
+		goto out;
+	}
+
+	bma_scnFrFles(bma_StrBldr_getStr(&path), &srcFls, BMA_TRUE, &bma_fltrSrcFls, NULL);
 	result = BMA_TRUE;
 out:
 	bma_njDelete(pRoot);
+	bma_FlNmSet_dtor(&srcFls, NULL);
+	bma_StrBldr_dtor(&prjNm, NULL);
+	bma_StrBldr_dtor(&cwd, NULL);
 	bma_StrBldr_dtor(&path, NULL);
 	return result;
 }

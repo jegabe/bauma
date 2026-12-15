@@ -69,6 +69,7 @@ BMA_DEF bma_bool_t bma_getHomeDir(bma_StrBldr* pOut);
 BMA_DEF bma_bool_t bma_getCwd(bma_StrBldr* pOut);
 BMA_DEF void bma_entrPth(bma_StrBldr *pPath, const char *pSubPth);
 BMA_DEF void bma_leavPth(bma_StrBldr *pSubPth);
+BMA_DEF bma_bool_t bma_creatDirs(const char *pPath);
 
 #if BMA_IS_WINDOWS
 
@@ -282,6 +283,45 @@ BMA_DEF void bma_leavPth(bma_StrBldr *pSubPth) {
 		}
 	}
 	bma_StrBldr_clear(pSubPth);
+}
+
+BMA_DEF bma_bool_t bma_creatDirs(const char *pPath) {
+#if BMA_IS_WINDOWS
+#elif BMA_IS_POSIX
+	bma_bool_t rslt = BMA_FALSE;
+	bma_StrBldr tkns;
+	bma_StrBldr pth;
+	bma_bool_t frst = BMA_TRUE;
+	char *p, *t;
+	size_t l;
+	bma_assert(pPath != NULL);
+	if (pPath[0] == '0') goto out;
+	bma_StrBldr_ctor(&tkns);
+	bma_StrBldr_ctor(&pth);
+	bma_StrBldr_appndStr(&tkns, pPath);
+	p = (char*)bma_StrBldr_getStr(&tkns);
+	l = bma_strTok(p, BMA_FS_SEP);
+	while((t = bma_strNextTok(&p, &l)) != NULL) {
+		if (frst) {
+			if (pPath[0] == '/') bma_StrBldr_appndChr(&pth, '/', 1U);
+		}
+		else {
+			bma_StrBldr_appndStr(&pth, BMA_FS_SEP);
+		}
+		frst = BMA_FALSE;
+		bma_StrBldr_appndStr(&pth, t);
+		if (!bma_isDir(bma_StrBldr_getStr(&pth))) {
+			if (mkdir(bma_StrBldr_getStr(&pth), 0755) == -1) goto out;
+		}
+	}
+	rslt = BMA_TRUE;
+out:
+	bma_StrBldr_dtor(&pth, NULL);
+	bma_StrBldr_dtor(&tkns, NULL);
+	return rslt;
+#else
+	#error "Platform not supported"
+#endif
 }
 
 #if BMA_IS_WINDOWS

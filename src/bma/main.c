@@ -13,10 +13,12 @@
 
 #define BMA_HME_SUB_DIR ".bauma"
 #define BMA_DFLT_PRFL_NAME "dflt_dbg_prfl.nj"
+#define BMA_BLDFLDR_NAME "build"
 
 typedef struct bma_CmdLnArgs {
 	unsigned int cmd;
 	const char *pFilePath;
+	const char *pBldFldr;
 } BmaCmdLnArgs;
 
 bma_NjNode* bma_rdNjFile(const char *pPath) {
@@ -210,18 +212,43 @@ out:
 	return rslt;
 }
 
-bma_bool_t build(void) {
+bma_bool_t rdTrgetTupleFrmPrfl(bma_NjNode *pRoot, bma_StrBldr *pOut) {
+	bma_bool_t rslt = BMA_FALSE;
+	bma_NjNode *pTrgtSttngs;
+	bma_assert(pRoot != NULL);
+	bma_assert(pOut != NULL);
+	pTrgtSttngs = bma_njGet(pRoot, "target");
+	if (pTrgtSttngs == NULL) goto out;
+	if (!bma_njGetString(pOut, pTrgtSttngs, "cpu")) goto out;
+	bma_StrBldr_appndChr(pOut, '-', 1U);
+	if (!bma_njGetString(pOut, pTrgtSttngs, "vendor")) goto out;
+	bma_StrBldr_appndChr(pOut, '-', 1U);
+	if (!bma_njGetString(pOut, pTrgtSttngs, "os")) goto out;
+	bma_StrBldr_appndChr(pOut, '-', 1U);
+	if (!bma_njGetString(pOut, pTrgtSttngs, "abi")) goto out;
+	bma_StrBldr_appndChr(pOut, '-', 1U);
+	if (!bma_njGetString(pOut, pTrgtSttngs, "build")) goto out;
+	rslt = BMA_TRUE;
+out:
+	return rslt;
+}
+
+bma_bool_t build(const char *pBldFldr) {
 	bma_bool_t result = BMA_FALSE;
 	bma_PrjTp prjTp = BMA_PRJ_TP_INVLD;
 	bma_bool_t isCpp = BMA_FALSE;
 	bma_StrBldr path;
 	bma_StrBldr cwd;
 	bma_StrBldr prjNm;
+	bma_StrBldr bldFldr;
+	bma_StrBldr trgtTpl;
 	bma_FlNmSet srcFls;
 	bma_NjNode *pRoot = NULL;
 	bma_StrBldr_ctor(&path);
 	bma_StrBldr_ctor(&cwd);
 	bma_StrBldr_ctor(&prjNm);
+	bma_StrBldr_ctor(&bldFldr);
+	bma_StrBldr_ctor(&trgtTpl);
 	bma_FlNmSet_ctor(&srcFls);
 	if (!bma_getHomeDir(&path)) {
 		fprintf(stderr, "Could not determine home directory.\n");
@@ -237,8 +264,26 @@ bma_bool_t build(void) {
 	}
 	pRoot = bma_rdNjFile(bma_StrBldr_getStr(&path));
 	bma_StrBldr_clear(&path);
+	if (!rdTrgetTupleFrmPrfl(pRoot, &trgtTpl)) {
+		fprintf(stderr, "Couldn't read target tuple (cpu, vendor, os, abi, build) from profile file.");
+		goto out;
+	}
 	if (!bma_getCwd(&cwd)) {
 		fprintf(stderr, "Could not determine current working directory.\n");
+		fflush(stderr);
+		goto out;
+	}
+	if (pBldFldr[0] != '\0') {
+		bma_StrBldr_appndStr(&bldFldr, pBldFldr);
+	}
+	else {
+		/* derive build folder from CWD */
+		bma_StrBldr_appndStrN(&bldFldr, bma_StrBldr_getStr(&cwd), bma_StrBldr_getSz(&cwd));
+		bma_entrPth(&bldFldr, BMA_BLDFLDR_NAME);
+		bma_entrPth(&bldFldr, bma_StrBldr_getStr(&trgtTpl));
+	}
+	if (!bma_creatDirs(bma_StrBldr_getStr(&bldFldr))) {
+		fprintf(stderr, "Couldn't create build directory '%s'.\n", bma_StrBldr_getStr(&bldFldr));
 		fflush(stderr);
 		goto out;
 	}
@@ -279,6 +324,8 @@ bma_bool_t build(void) {
 out:
 	bma_njDelete(pRoot);
 	bma_FlNmSet_dtor(&srcFls, NULL);
+	bma_StrBldr_dtor(&trgtTpl, NULL);
+	bma_StrBldr_dtor(&bldFldr, NULL);
 	bma_StrBldr_dtor(&prjNm, NULL);
 	bma_StrBldr_dtor(&cwd, NULL);
 	bma_StrBldr_dtor(&path, NULL);
@@ -352,7 +399,7 @@ BMA_MAIN(argc, argv) {
 	switch(cmdLnArgs.cmd)
 	{
 	case BMA_CMD_TYPE_BAUMA: {
-		resultCode = (build()) ? 0 : 1;
+		resultCode = (build(bma_getStr(cmdLnArgs.pBldFldr))) ? 0 : 1;
 		goto out;
 	}
 	case BMA_CMD_TYPE_GET_INC: {

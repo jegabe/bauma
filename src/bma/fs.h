@@ -321,20 +321,19 @@ BMA_DEF bma_bool_t bma_creatDirs(const char *pPath) {
 	DWORD attr;
 	assert(pPath != NULL);
 	if (pPath[0] == '\0') return BMA_FALSE;
-	if (strcmp(pPath, "\\\\") == 0) return BMA_TRUE;
 	bma_Utf16StrBldr_ctor(&chpped);
 	bma_Utf16StrBldr_appndStr(&chpped, pPath);
 	p = (wchar_t*)bma_Utf16StrBldr_getUtf16Str(&chpped);
 	l = bma_Utf16StrBldr_getSz(&chpped);
 	for (i=2U; i<l; ++i) { /* 2U: Skip stuff like C: or double backslash */
-		if (p[i] == (wchar_t)BMA_FS_SEP_CHR) p[i] = L'\0';
-	}
-	while ((q = bma_wmemmem(p, l, L"", 1U)) != NULL) {
-		attr = GetFileAttributesW(p);
-		if ((attr == INVALID_FILE_ATTRIBUTES) || (!(attr & FILE_ATTRIBUTE_DIRECTORY))) {
-			if (!CreateDirectoryW(p, NULL)) goto out;
+		if (p[i] == (wchar_t)BMA_FS_SEP_CHR) {
+			p[i] = L'\0';
+			attr = GetFileAttributesW(p);
+			if ((attr == INVALID_FILE_ATTRIBUTES) || (!(attr & FILE_ATTRIBUTE_DIRECTORY))) {
+				if (!CreateDirectoryW(p, NULL)) goto out;
+			}
+			p[i] = (wchar_t)BMA_FS_SEP_CHR;
 		}
-		*q = (wchar_t)BMA_FS_SEP_CHR;
 	}
 	attr = GetFileAttributesW(p);
 	if ((attr == INVALID_FILE_ATTRIBUTES) || (!(attr & FILE_ATTRIBUTE_DIRECTORY))) {
@@ -357,13 +356,13 @@ out:
 	p = (char*)bma_StrBldr_getStr(&chpped);
 	l = bma_StrBldr_getSz(&chpped);
 	for (i=1U; i<l; ++i) { /* 1U: skip initial separator if present */
-		if (p[i] == BMA_FS_SEP_CHR) p[i] = '\0';
-	}
-	while ((q = (char*)bma_memmem(p, l, (const void*)"", 1U)) != NULL) {
-		if (!bma_isDir(p)) {
-			if (!bma_creatDir(p)) goto out;
+		if (p[i] == BMA_FS_SEP_CHR) {
+			p[i] = '\0';
+			if (!bma_isDir(p)) {
+				if (!bma_creatDir(p)) goto out;
+			}
+			p[i] = BMA_FS_SEP_CHR;
 		}
-		*q = BMA_FS_SEP_CHR;
 	}
 	if (!bma_isDir(p)) {
 		if (!bma_creatDir(p)) goto out;

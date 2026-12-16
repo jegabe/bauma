@@ -14,12 +14,31 @@
 #define BMA_HME_SUB_DIR ".bauma"
 #define BMA_DFLT_PRFL_NAME "dflt_dbg_prfl.nj"
 #define BMA_BLDFLDR_NAME "build"
+#define BMA_BLDINFO_FL_NAME "bld_info.nj"
 
 typedef struct bma_CmdLnArgs {
 	unsigned int cmd;
 	const char *pFilePath;
 	const char *pBldFldr;
 } BmaCmdLnArgs;
+
+typedef struct bma_BuildInfo {
+	bma_FlNmSet srcFls; /* Sources files relative to <project root>/src */
+} bma_BuildInfo;
+
+BMA_DEF void bma_BuildInfo_ctor_ext(bma_BuildInfo *pSelf, bma_IMemAlloc *pAlloc) {
+	bma_assert(pSelf != NULL);
+	bma_assert(pAlloc != NULL);
+	bma_FlNmSet_ctor_ext(&pSelf->srcFls, pAlloc);
+}
+
+#define bma_BuildInfo_ctor(pSelf) bma_BuildInfo_ctor_ext(pSelf, bma_getDfltMemAlloc())
+
+BMA_DEF void bma_BuildInfo_dtor(bma_BuildInfo *pSelf, bma_IMemAlloc *pAlloc) {
+	bma_assert(pSelf != NULL);
+	bma_assert(pAlloc != NULL);
+	bma_FlNmSet_dtor(&pSelf->srcFls, pAlloc);
+}
 
 bma_NjNode* bma_rdNjFile(const char *pPath) {
 	bma_NjNode* pRet = NULL;
@@ -233,6 +252,79 @@ out:
 	return rslt;
 }
 
+bma_bool_t bma_strNodeToFlNmSet(bma_NjNode *pArrElem, void *pUserData) {
+	bma_StrBldr b;
+	bma_bool_t ok;
+	bma_FlNmSet *p;
+	bma_assert(pArrElem != NULL);
+	bma_assert(pUserData != NULL);
+	p = (bma_FlNmSet*)pUserData;
+	bma_StrBldr_ctor_ext(&b, p->impl.pAlloc); /* TODO getter needed to get alloc */
+	ok = bma_njGetString(&b, pArrElem, "") && (bma_StrBldr_getSz(&b) > 0);
+	if (ok) {
+		char *pFlNm = bma_StrBldr_rlse(&b);
+		bma_FlNmSet_put(p, &pFlNm);
+	}
+	bma_StrBldr_dtor(&b, NULL);
+	return BMA_TRUE; /* don't abort for-each */
+}
+
+void bma_rdBldInfo(const char *pBldFldr, bma_BuildInfo *pOut) {
+	bma_StrBldr path;
+	bma_NjNode *pRoot = NULL;
+	bma_NjNode *pSrces;
+	bma_assert(pBldFldr != NULL);
+	bma_assert(pOut != NULL);
+	bma_StrBldr_ctor(&path);
+	bma_StrBldr_appndStr(&path, pBldFldr);
+	bma_entrPth(&path, BMA_BLDINFO_FL_NAME);
+	if (!bma_isFile(bma_StrBldr_getStr(&path))) goto out;
+	pRoot = bma_rdNjFile(bma_StrBldr_getStr(&path));
+	if (pRoot == NULL) goto out;
+        pSrces = bma_njGet(pRoot, "srces");
+	if (pSrces == NULL) {
+		bma_njArrEach(pSrces, &bma_strNodeToFlNmSet, &pOut->srcFls);
+	}
+out:
+	bma_njDelete(pRoot);
+	bma_StrBldr_dtor(&path, NULL);
+}
+
+void bma_ppStrToFl(void *pCurrentElement, void *pOptUsrDta) {
+	char **ppStr = (char**)pCurrentElement;
+	FILE *pFl = (FILE*)pOptUsrDta;
+	bma_assert(ppStr != NULL);
+	bma_assert(*ppStr != NULL);
+	bma_assert(pFl != NULL);
+	/* TODO escaping of file name */
+	fprintf(pFl, "\t\t%s\n", *ppStr);
+}
+
+bma_bool_t bma_wrtBldInfo(const char *pBldFldr, bma_BuildInfo *pIn) {
+	bma_bool_t rslt = BMA_FALSE;
+	bma_StrBldr path;
+	FILE *pFl = NULL;
+	bma_assert(pBldFldr != NULL);
+	bma_assert(pIn != NULL);
+	bma_StrBldr_ctor(&path);
+	bma_StrBldr_appndStr(&path, pBldFldr);
+	bma_entrPth(&path, BMA_BLDINFO_FL_NAME);
+	pFl = bma_fopen_wrt(bma_StrBldr_getStr(&path));
+	if (pFl == NULL) goto out;
+	fputs("{\n", pFl);
+	fputs("\tsrces: [\n", pFl);
+	bma_FlNmSet_each(&pIn->srcFls, &bma_ppStrToFl, pFl);
+	fputs("\t]\n", pFl);
+	fputs("}\n", pFl);
+	rslt = BMA_TRUE;
+out:
+	if (pFl) {
+		fclose(pFl);
+	}
+	bma_StrBldr_dtor(&path, NULL);
+	return rslt;
+}
+
 bma_bool_t build(const char *pBldFldr) {
 	bma_bool_t result = BMA_FALSE;
 	bma_PrjTp prjTp = BMA_PRJ_TP_INVLD;
@@ -244,12 +336,14 @@ bma_bool_t build(const char *pBldFldr) {
 	bma_StrBldr trgtTpl;
 	bma_FlNmSet srcFls;
 	bma_NjNode *pRoot = NULL;
+	bma_BuildInfo bldInfo; /* read from and written to <build folder>/bld_info.nj */
 	bma_StrBldr_ctor(&path);
 	bma_StrBldr_ctor(&cwd);
 	bma_StrBldr_ctor(&prjNm);
 	bma_StrBldr_ctor(&bldFldr);
 	bma_StrBldr_ctor(&trgtTpl);
 	bma_FlNmSet_ctor(&srcFls);
+	bma_BuildInfo_ctor(&bldInfo);
 	if (!bma_getHomeDir(&path)) {
 		fprintf(stderr, "Could not determine home directory.\n");
 		fflush(stderr);
@@ -287,6 +381,7 @@ bma_bool_t build(const char *pBldFldr) {
 		fflush(stderr);
 		goto out;
 	}
+	bma_rdBldInfo(bma_StrBldr_getStr(&bldFldr), &bldInfo);
 	bma_StrBldr_appndStrN(&path, bma_StrBldr_getStr(&cwd), bma_StrBldr_getSz(&cwd));
 	bma_entrPth(&path, "src");
 	if (!bma_isDir(bma_StrBldr_getStr(&path))) {
@@ -320,9 +415,11 @@ bma_bool_t build(const char *pBldFldr) {
 	}
 
 	bma_scnFrFles(bma_StrBldr_getStr(&path), &srcFls, BMA_TRUE, &bma_fltrSrcFls, NULL);
+	bma_wrtBldInfo(bma_StrBldr_getStr(&bldFldr), &bldInfo);
 	result = BMA_TRUE;
 out:
 	bma_njDelete(pRoot);
+	bma_BuildInfo_dtor(&bldInfo, NULL);
 	bma_FlNmSet_dtor(&srcFls, NULL);
 	bma_StrBldr_dtor(&trgtTpl, NULL);
 	bma_StrBldr_dtor(&bldFldr, NULL);

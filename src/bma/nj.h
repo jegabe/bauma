@@ -291,6 +291,10 @@ BMA_DEF void bma_njToStr_ext(bma_StrBldr *pDst, bma_NjNode *pNode, bma_NjDialect
 /*! \brief See bma_njToStrExt but using default parameters: Using JSON, pretty-printed with tab character as indentation */
 #define bma_njToStr(pDst, pNode) bma_njToStr_ext((pDst), (pNode), BMA_NJ_DIALECT_JSON, BMA_TRUE, "\t")
 
+typedef bma_bool_t (*bma_njArrEach_t)(bma_NjNode *pArrElem, void *pUserData);
+
+BMA_DEF bma_bool_t bma_njArrEach(bma_NjNode *pArrNode, bma_njArrEach_t pCb, void *pUserData);
+
 #ifdef __cplusplus
 	} /* extern "C" */
 #endif
@@ -1334,6 +1338,20 @@ BMA_DEF void bma_njToStr_ext(bma_StrBldr *pDst, bma_NjNode *pNode, bma_NjDialect
 	}
 }
 
+BMA_DEF bma_bool_t bma_njArrEach(bma_NjNode *pArrNode, bma_njArrEach_t pCb, void *pUserData) {
+	size_t i, sz;
+	bma_NjNodePtrVec *p;
+	bma_assert(pArrNode != NULL);
+	bma_assert(pCb != NULL);
+	if (pArrNode->type != BMA_NJ_NODE_TYPE_ARR) return BMA_FALSE;
+	p = &pArrNode->value.v;
+	sz = bma_NjNodePtrVec_getSz(p);
+	for (i=0; i<sz; ++i) {
+		bma_NjNode *pElem = *bma_NjNodePtrVec_at(p, i);
+		if (!(*pCb)(pElem, pUserData)) return BMA_FALSE;
+	}
+	return BMA_TRUE;
+}
 
 #ifdef __cplusplus
 	} /* extern "C" */

@@ -620,6 +620,12 @@ BMA_DEF bma_bool_t bma_isAllZero(const void *pField, size_t fieldSz);
 
 BMA_DEF void *bma_memmem(const void *pHayStack, size_t hayStackSize, const void *pNeedle, size_t needleSize);
 
+#if BMA_IS_WINDOWS
+
+BMA_DEF wchar_t *bma_wmemmem(const wchar_t *pHayStack, size_t hayStackSize, const wchar_t *pNeedle, size_t needleSize);
+
+#endif
+
 BMA_DEF bma_bool_t bma_strtsWth(const char *pStr, const char* pPrefix);
 BMA_DEF bma_bool_t bma_endsWth(const char *pStr, const char* pSuffix);
 
@@ -2003,6 +2009,27 @@ BMA_DEF void *bma_memmem(const void *pHayStack, size_t hayStackSize, const void 
 	}
 	return NULL;
 }
+
+#if BMA_IS_WINDOWS
+
+BMA_DEF wchar_t *bma_wmemmem(const wchar_t *pHayStack, size_t hayStackSize, const wchar_t *pNeedle, size_t needleSize) {
+	const wchar_t *h = pHayStack;
+	const wchar_t *n = pNeedle;
+	const wchar_t *p = h;
+	const wchar_t *end;
+	if (needleSize == 0) return (wchar_t*)h;
+	if (needleSize > hayStackSize) return NULL;
+	end = h + (hayStackSize - needleSize + 1u);
+	while ((p = wmemchr(p, n[0], end - p)) != NULL) {
+		if (memcmp(p, n, needleSize*sizeof(wchar_t)) == 0) {
+			return (wchar_t*)p;
+		}
+		++p;
+	}
+	return NULL;
+}
+
+#endif
 
 BMA_DEF bma_bool_t bma_strtsWth(const char *pStr, const char* pPrefix) {
 	size_t strLen, prefixLen;

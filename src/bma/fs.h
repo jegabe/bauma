@@ -37,9 +37,11 @@ File system utilities
 
 #if (BMA_IS_DOS || BMA_IS_WINDOWS)
 	#define BMA_FS_SEP "\\"
+	#define BMA_FS_SEP_CHR '\\'
 	#define BMS_FS_SEP_UTF16 L"\\"
 #else
 	#define BMA_FS_SEP "/"
+	#define BMA_FS_SEP_CHR '/'
 #endif
 
 typedef unsigned int bma_DirEntType;
@@ -69,6 +71,8 @@ BMA_DEF bma_bool_t bma_getHomeDir(bma_StrBldr* pOut);
 BMA_DEF bma_bool_t bma_getCwd(bma_StrBldr* pOut);
 BMA_DEF void bma_entrPth(bma_StrBldr *pPath, const char *pSubPth);
 BMA_DEF void bma_leavPth(bma_StrBldr *pSubPth);
+
+BMA_DEF bma_bool_t bma_creatDir(const char *pPath);
 BMA_DEF bma_bool_t bma_creatDirs(const char *pPath);
 
 #if BMA_IS_WINDOWS
@@ -285,42 +289,92 @@ BMA_DEF void bma_leavPth(bma_StrBldr *pSubPth) {
 	bma_StrBldr_clear(pSubPth);
 }
 
+BMA_DEF bma_bool_t bma_creatDir(const char *pPath) {
+#if BMA_IS_WINDOWS
+	wchar_t* pWPath;
+	bma_bool_t rslt = BMA_TRUE;
+	DWORD attr;
+	bma_assert(pPath != NULL);
+	pWPath = bma_strWdup(pPath);
+	attr = GetFileAttributesW(pWPath);
+	if ((attr == INVALID_FILE_ATTRIBUTES) || (!(attr & FILE_ATTRIBUTE_DIRECTORY))) {
+		rslt = (CreateDirectoryW(pWPath, NULL) == TRUE);
+	}
+	bma_free(pWPath);
+	return rslt;
+#elif BMA_IS_POSIX
+	bma_bool_t rslt;
+	if (bma_isDir(pPath)) return BMA_TRUE;
+	rslt = (mkdir(pPath, 0755) != -1);
+	return rslt;
+#else
+	return BMA_FALSE;
+#endif
+}
+
 BMA_DEF bma_bool_t bma_creatDirs(const char *pPath) {
 #if BMA_IS_WINDOWS
-#elif BMA_IS_POSIX
 	bma_bool_t rslt = BMA_FALSE;
-	bma_StrBldr tkns;
-	bma_StrBldr pth;
-	bma_bool_t frst = BMA_TRUE;
-	char *p, *t;
-	size_t l;
-	bma_assert(pPath != NULL);
-	if (pPath[0] == '0') goto out;
-	bma_StrBldr_ctor(&tkns);
-	bma_StrBldr_ctor(&pth);
-	bma_StrBldr_appndStr(&tkns, pPath);
-	p = (char*)bma_StrBldr_getStr(&tkns);
-	l = bma_strTok(p, BMA_FS_SEP);
-	while((t = bma_strNextTok(&p, &l)) != NULL) {
-		if (frst) {
-			if (pPath[0] == '/') bma_StrBldr_appndChr(&pth, '/', 1U);
+	bma_Utf16StrBldr chpped;
+	wchar_t *p, *q;
+	size_t l, i;
+	DWORD attr;
+	assert(pPath != NULL);
+	if (pPath[0] == '\0') return BMA_FALSE;
+	if (strcmp(pPath, "\\\\") == 0) return BMA_TRUE;
+	bma_Utf16StrBldr_ctor(&chpped);
+	bma_Utf16StrBldr_appndStr(&chpped, pPath);
+	p = (wchar_t*)bma_Utf16StrBldr_getUtf16Str(&chpped);
+	l = bma_Utf16StrBldr_getSz(&chpped);
+	for (i=2U; i<l; ++i) { /* 2U: Skip stuff like C: or double backslash */
+		if (p[i] == (wchar_t)BMA_FS_SEP_CHR) p[i] = L'\0';
+	}
+	while ((q = bma_wmemmem(p, l, L"", 1U)) != NULL) {
+		attr = GetFileAttributesW(p);
+		if ((attr == INVALID_FILE_ATTRIBUTES) || (!(attr & FILE_ATTRIBUTE_DIRECTORY))) {
+			if (!CreateDirectoryW(p, NULL)) goto out;
 		}
-		else {
-			bma_StrBldr_appndStr(&pth, BMA_FS_SEP);
-		}
-		frst = BMA_FALSE;
-		bma_StrBldr_appndStr(&pth, t);
-		if (!bma_isDir(bma_StrBldr_getStr(&pth))) {
-			if (mkdir(bma_StrBldr_getStr(&pth), 0755) == -1) goto out;
-		}
+		*q = (wchar_t)BMA_FS_SEP_CHR;
+	}
+	attr = GetFileAttributesW(p);
+	if ((attr == INVALID_FILE_ATTRIBUTES) || (!(attr & FILE_ATTRIBUTE_DIRECTORY))) {
+		if (!CreateDirectoryW(p, NULL)) goto out;
 	}
 	rslt = BMA_TRUE;
 out:
-	bma_StrBldr_dtor(&pth, NULL);
-	bma_StrBldr_dtor(&tkns, NULL);
+	bma_Utf16StrBldr_dtor(&chpped, NULL);
+	return rslt;
+#elif BMA_IS_POSIX
+	bma_bool_t rslt = BMA_FALSE;
+	bma_StrBldr chpped;
+	char *p, *q;
+	size_t l, i;
+	assert(pPath != NULL);
+	if (pPath[0] == '\0') return BMA_FALSE;
+	if (bma_isDir(pPath)) return BMA_TRUE;
+	bma_StrBldr_ctor(&chpped);
+	bma_StrBldr_appndStr(&chpped, pPath);
+	p = (char*)bma_StrBldr_getStr(&chpped);
+	l = bma_StrBldr_getSz(&chpped);
+	for (i=1U; i<l; ++i) { /* 1U: skip initial separator if present */
+		if (p[i] == BMA_FS_SEP_CHR) p[i] = '\0';
+	}
+	while ((q = (char*)bma_memmem(p, l, (const void*)"", 1U)) != NULL) {
+		if (!bma_isDir(p)) {
+			if (!bma_creatDir(p)) goto out;
+		}
+		*q = BMA_FS_SEP_CHR;
+	}
+	if (!bma_isDir(p)) {
+		if (!bma_creatDir(p)) goto out;
+	}
+	rslt = BMA_TRUE;
+out:
+	bma_StrBldr_dtor(&chpped, NULL);
 	return rslt;
 #else
-	#error "Platform not supported"
+	(void)pPath;
+	return BMA_FALSE;
 #endif
 }
 

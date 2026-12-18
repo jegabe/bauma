@@ -8,11 +8,12 @@ and should make programming a joy without thinking about the build system too mu
 Usage example:
 
 ```
-# Create a file src/hello_world/main.c file
+# Create a file src/hello_world/main.c file and call on the command line:
 bauma
 ```
 
 Bau'ma detects that as application and will create a `hello_world` executable.
+No script, no configuration file (at least for simple cases). Just directory layout.
 
 ## What is it mainly?
 

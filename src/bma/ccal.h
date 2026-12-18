@@ -382,23 +382,24 @@ at a known offset by conditionally increasing that offset.
 Example for a compiler-generated "gapped" structure:
 \code
 struct X { char a, int b; };
-\endcode  
-If that gaps need to be calculated at run-time rather than compile time,
-bma_memgap() can be called
-with bma_memgap(sizeof(char), sizeof(int)) and will return a suitable offset
-to fit an int after a char. In this example, 3 or 7 will be added depending
-of the size of int and on the machine word width. The result is not a gap value
-but the absolute offset.
-\param offset A data structure offset (from beginning) in bytes
-\param followingTypeSize Size of a data type that has to be put at that offset
-\return Adjusted offset which might contain gap bytes
+\endcode
+The compiler will insert gap bytes (usually 3 bytes for 32 bit machines)
+between element "a" and "b".
+If such gaps need to be calculated at run-time rather than compile time,
+for instance in type-generic containers like bma_HshMp,
+bma_memgap() can be called to find suitable offsets for structuring
+data in memory.
+\param offset A data structure offset in bytes
+\param typeSize Size of a data type that has to be put at that offset
+\return Adjusted offset which might contain gap bytes; the returned value is bigger
+        or equal to offset
 */
-size_t bma_memgap(size_t offset, size_t followingTypeSize);
+size_t bma_memgap(size_t offset, size_t typeSize);
 
 /*!
-Can be used as element destructor (e.g. for vectors) when the element
-type is just a pointer to a memory block allocated with some allocator.
-De-references the pointer (after casting it to void**) an calls
+Can be used as element destructor (e.g. for vectors) when the container
+element type is just a pointer to a memory block allocated with some allocator.
+This function dereferences the pointer (after casting it to void**) an calls
 the passed allocator on the de-referenced pointer to free the memory
 block. Usage example: bma_Vec constructed with "char*" as data type where
 each element is a heap-allocated string (e.g. created by bma_strdup).
@@ -1380,12 +1381,12 @@ size_t bma_alignof(size_t typeSz) {
 	return BMA_MAX_ALGNMT;
 }
 
-size_t bma_memgap(size_t offset, size_t followingTypeSize) {
+size_t bma_memgap(size_t offset, size_t typeSize) {
 	/* This is a power of two: */
-	size_t alignOfFollowing = bma_alignof(followingTypeSize);
-	--alignOfFollowing; /* make bit field out of it */
-	offset += alignOfFollowing;
-	offset &= ~alignOfFollowing;
+	size_t alignedSize = bma_alignof(typeSize);
+	--alignedSize; /* make bit field out of it */
+	offset += alignedSize;
+	offset &= ~alignedSize;
 	return offset;
 }
 

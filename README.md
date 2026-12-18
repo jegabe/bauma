@@ -181,6 +181,20 @@ used for container elements that need dynamic memory allocation. Since a contain
 can be used for the container and for the contained elements. The default memory allocator should be appropriate for most cases, but
 for special cases, custom allocators, like pools or linear/thread-local allocators can be passed to the containers.
 
+## Brief description of the libraries
+
+- ccal.h:   Containers and algorithms. The foundation of bauma
+- cmdln.h:  A versatile command line argument parser that supports a declarative style
+- cmdsl.h:  A command-line generating DSL implementation (string template generator, domain specific language)
+- fs.h:     Functionalty around files, using C's FILE type as basic
+- log.h:    Minimalistic versatile logging framework
+- nj.h:     A parser for a variety of JSON called "Nice JSON or NJ"
+- proc.h:   Functions for easy launching of sub-processes, like compiler invocation
+- scninc.h: For scanning .c and .cpp (and .h) files for "#include" statements to detect header dependencies
+- thrd.h:   Multithreading abstractions (mutexes, threads) based on C89 and OS-specific APIs
+- win.h:    Windows.h wrapper that contains switches to speed-up compilation and to avoid macro clashes
+- main.c:   Entry point (main function) of bau'ma
+
 ## bauma.nj file format
 
 TODO

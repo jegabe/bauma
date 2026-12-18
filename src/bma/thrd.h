@@ -785,7 +785,7 @@ static void bma_prllel_thrd_fnc(void *pUsrData) {
 	pAlloc = bma_getDfltMemAlloc();
 	if (pData->pTasks->elemSz <= sizeof(buf)) {
 		/* stack buffer sufficient */
-		pCrrntTask = bma_lndr_cast(void, &buf);
+		pCrrntTask = (void*)&buf;
 	}
 	else {
 		/* need heap because buf not sufficient */
@@ -824,7 +824,7 @@ static void bma_prllel_thrd_fnc(void *pUsrData) {
 	}
 
 out:
-	if (pCrrntTask != bma_lndr_cast(void, &buf)) {
+	if (pCrrntTask != (void*)&buf) {
 		/* Not on stack: dealloc. heap mem. */
 		(*pAlloc->pRllc)(pAlloc, pCrrntTask, 0, NULL);
 	}

@@ -30,6 +30,39 @@ The project is in a very early stage, so don't expect anything yet.
 
 This simplicity is possible by having conventions about how code is organised, so that the build system can detect that (convention over configuration approach).
 
+## Current build support
+
+The current implementation builds a single C application with an entry point
+at `src/<name>/main.c`. Run `bauma` from the project root. It compiles and
+links on every invocation, producing `main.o`, the `<name>` executable, and
+`bld_info.nj` under `build/<target tuple>/`. On Windows the executable has an
+`.exe` suffix. The state file contains a `srces` array of source paths
+relative to `src/`.
+
+The default profile is `~/.bauma/dflt_dbg_prfl.nj`. For example:
+
+```text
+{
+    target: { cpu: x86_64 vendor: pc os: linux abi: gnu build: debug }
+    incflag: "-I"
+    c: "gcc -c -o %obj() -O0 -g -Wall -Wextra %incs() %src()"
+    lnk: "gcc -o %exe() %obj()"
+}
+```
+
+The five target fields form the build directory name in the order shown.
+The `c` and `lnk` fields are cmdsl templates. `%src()`, `%obj()`, and
+`%exe()` emit one automatically quoted path argument; `%incs()` emits the
+profile's `incflag` joined to the project's `include/` path if that directory
+exists, or nothing otherwise. Do not add quotes around these functions in the
+profile. Commands are executed directly, not by a shell. The compiler template
+must use `%src()` and `%obj()` (and `%incs()` when `include/` exists); the
+linker template must use `%obj()` and `%exe()`.
+
+Multiple source files, C++, dependency scanning, incremental builds, and
+automatic profile detection are not implemented yet. The broader conventions
+below describe the intended direction, not necessarily current behavior.
+
 ## What it is as well
 
 It is also a fun place to try things out, like minimalistic STB-style C header-only general purpose libs that have little or no dependencies. Those libs (parts of bauma) can be used anywhere else since they can be just downloaded and used without package managing. Development of it should be fun since it is a hobby project anyways.
@@ -89,6 +122,10 @@ By default, all code found is compiled: `.c` files as C code, `.cpp` or `.cc` or
 # How Bau'ma itself is built and organized
 
 The idea is to have a simple build system written in the common sub-set of both C++98 and C89, which I call "Eternal C" because it's basically a subset which will compile now, 20 years in the past and in the future as well. C as language isn't really going anywhere but is available everywhere, which is a very good thing. Yes, it is an old and unsafe language, but we are experts and know how to deal with that *smile*. Common sub-set means that the incompatible regions between C and C++ are avoided or abstracted away.
+
+On Linux, build checks cover GNU C89, C++98, and C++17. Strict ISO C89
+conformance is not complete yet; some code uses mixed declarations and
+statements or `long long`.
 
 For what is incompatible, read https://en.wikipedia.org/wiki/Compatibility_of_C_and_C%2B%2B.
 

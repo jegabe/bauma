@@ -287,7 +287,17 @@ which might produce slower and bloatier code, but it will still
 compile and work just fine
 */
 #if BMA_COMPILER_SUPPORTS_INLINE
-	#define BMA_INLINE BMA_MAYBE_UNUSED static inline
+	#if !defined(__cplusplus) && (!defined(__STDC_VERSION__) || (__STDC_VERSION__ < 199901L))
+		#if defined(__GNUC__) || defined(__clang__)
+			#define BMA_INLINE BMA_MAYBE_UNUSED static __inline__
+		#elif defined(_MSC_VER)
+			#define BMA_INLINE BMA_MAYBE_UNUSED static __inline
+		#else
+			#define BMA_INLINE BMA_MAYBE_UNUSED static
+		#endif
+	#else
+		#define BMA_INLINE BMA_MAYBE_UNUSED static inline
+	#endif
 #else
 	#define BMA_INLINE BMA_MAYBE_UNUSED static
 #endif
@@ -1498,10 +1508,11 @@ char* bma_strndup_ext(const char* p, size_t n, bma_IMemAlloc *pAlloc) {
 
 size_t bma_strTok(char *pStr, const char* pDelim) {
 	size_t len;
+	size_t i;
 	bma_assert(pStr != NULL);
 	bma_assert(pDelim != NULL);
 	len = strlen(pStr);
-	for (size_t i = 0; i < len; ++i) {
+	for (i = 0; i < len; ++i) {
 		if (strchr(pDelim, pStr[i]) != NULL) {
 			pStr[i] = '\0';
 		}
@@ -1602,7 +1613,7 @@ char *bma_strRplcDup_ext(const char *pStr, const char *pFrom, const char *pTo, b
 		len -= offs;
 	}
 	/* Allocate memory for new string, +1: also space for null terminator */
-	pRet = (*pAlloc->pRllc)(pAlloc, NULL, (newLen + 1U), NULL);
+	pRet = (char*)(*pAlloc->pRllc)(pAlloc, NULL, (newLen + 1U), NULL);
 	pRetOrig = pRet;
 	pStr = pOrig;
 	len = origLen;
@@ -1997,7 +2008,7 @@ void *bma_memmem(const void *pHayStack, size_t hayStackSize, const void *pNeedle
 	if (needleSize == 0) return (void *)h;
 	if (needleSize > hayStackSize) return NULL;
 	end = h + (hayStackSize - needleSize + 1u);
-	while ((p = memchr(p, n[0], end - p)) != NULL) {
+	while ((p = (const unsigned char*)memchr(p, n[0], end - p)) != NULL) {
 		if (memcmp(p, n, needleSize) == 0) {
 			return (void *)p;
 		}
@@ -2892,7 +2903,7 @@ char *bma_StrBldr_rlse(bma_StrBldr *pSelf) {
 	bma_assert(pSelf->pAlloc != NULL);
 	if (pSelf->pStr == BMA_NULLSTR) {
 		/* Give client always something on the heap */
-		p = (*pSelf->pAlloc->pRllc)(pSelf->pAlloc, NULL, 1u, NULL);
+		p = (char*)(*pSelf->pAlloc->pRllc)(pSelf->pAlloc, NULL, 1u, NULL);
 		p[0] = '\0';
 	}
 	else {
@@ -2923,11 +2934,11 @@ void bma_StrBldr_rsrv(bma_StrBldr *pSelf, size_t num) {
 	}
 	bma_assert(pSelf->pAlloc != NULL);
 	if (pSelf->pStr == BMA_NULLSTR) {
-		pSelf->pStr = (*pSelf->pAlloc->pRllc)(pSelf->pAlloc, NULL, newCap + 1u, &realNewCap);
+		pSelf->pStr = (char*)(*pSelf->pAlloc->pRllc)(pSelf->pAlloc, NULL, newCap + 1u, &realNewCap);
 		pSelf->pStr[0] = '\0';
 	}
 	else {
-		pSelf->pStr = (*pSelf->pAlloc->pRllc)(pSelf->pAlloc, pSelf->pStr, newCap + 1u, &realNewCap);
+		pSelf->pStr = (char*)(*pSelf->pAlloc->pRllc)(pSelf->pAlloc, pSelf->pStr, newCap + 1u, &realNewCap);
 	}
 	pSelf->cap = realNewCap - 1u;
 }
@@ -2951,10 +2962,10 @@ void bma_StrBldr_rsz(bma_StrBldr *pSelf, size_t newSz) {
 		return;
 	}
 	if (pSelf->pStr == BMA_NULLSTR) {
-		pSelf->pStr = (*pSelf->pAlloc->pRllc)(pSelf->pAlloc, NULL, newSz + 1u, &realNewCap);
+		pSelf->pStr = (char*)(*pSelf->pAlloc->pRllc)(pSelf->pAlloc, NULL, newSz + 1u, &realNewCap);
 	}
 	else {
-		pSelf->pStr = (*pSelf->pAlloc->pRllc)(pSelf->pAlloc, pSelf->pStr, newSz + 1u, &realNewCap);
+		pSelf->pStr = (char*)(*pSelf->pAlloc->pRllc)(pSelf->pAlloc, pSelf->pStr, newSz + 1u, &realNewCap);
 	}
 	pSelf->pStr[newSz] = '\0';
 	pSelf->size = newSz;
@@ -3167,7 +3178,7 @@ void bma_StrBldr_rplc(bma_StrBldr *pSelf, const char* pFrom, const char *pTo) {
 		return;
 	}
 	newSz = pSelf->size + cnt * (toLen - fromLen);
-	pNew = (*pSelf->pAlloc->pRllc)(pSelf->pAlloc, NULL, newSz + 1U, &realNewCap);
+	pNew = (char*)(*pSelf->pAlloc->pRllc)(pSelf->pAlloc, NULL, newSz + 1U, &realNewCap);
 	pSrc = pSelf->pStr;
 	pDst = pNew;
 	rest = pSelf->size;

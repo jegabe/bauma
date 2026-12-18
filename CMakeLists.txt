@@ -61,3 +61,27 @@ add_test(NAME test_proc COMMAND test_proc)
 add_test(NAME test_scninc COMMAND test_scninc)
 add_test(NAME test_thrd COMMAND test_thrd)
 add_test(NAME test_utils COMMAND test_utils)
+
+if(UNIX AND (CMAKE_C_COMPILER_ID STREQUAL "GNU" OR CMAKE_C_COMPILER_ID MATCHES "Clang"))
+	add_test(NAME test_build COMMAND ${CMAKE_COMMAND}
+		-DBAUMA=$<TARGET_FILE:bauma>
+		-DCC=${CMAKE_C_COMPILER}
+		-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/test-build-flow
+		-P ${CMAKE_CURRENT_SOURCE_DIR}/tests/build.cmake)
+endif()
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND
+	(CMAKE_C_COMPILER_ID STREQUAL "GNU" OR CMAKE_C_COMPILER_ID MATCHES "Clang"))
+	add_test(NAME test_gnu89_syntax COMMAND ${CMAKE_C_COMPILER}
+		-std=gnu89 -fsyntax-only
+		${CMAKE_CURRENT_SOURCE_DIR}/src/bma/main.c)
+
+	find_program(BAUMA_TEST_CXX NAMES c++ g++ clang++)
+	if(BAUMA_TEST_CXX)
+		foreach(STANDARD IN ITEMS c++98 c++17)
+			add_test(NAME test_${STANDARD}_syntax COMMAND ${BAUMA_TEST_CXX}
+				-std=${STANDARD} -x c++ -fsyntax-only
+				${CMAKE_CURRENT_SOURCE_DIR}/src/bma/main.c)
+		endforeach()
+	endif()
+endif()

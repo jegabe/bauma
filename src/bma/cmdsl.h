@@ -150,6 +150,9 @@ bma_bool_t bma_Cmdsl_parseMem_ext(bma_Cmdsl *pSelf, const void *pMem, size_t mem
 bma_bool_t bma_Cmdsl_parseStr_ext(bma_Cmdsl *pSelf, const char *pStr, bma_StrBldr *pErrFormatter);
 #define bma_Cmdsl_parseStr(pSelf, pStr) bma_Cmdsl_parseStr_ext((pSelf), (pStr), NULL)
 
+/*! \brief Evaluates the parsed template, appending its result or an error to pDst. */
+bma_bool_t bma_Cmdsl_eval(bma_Cmdsl *pSelf, bma_StrBldr *pDst);
+
 void bma_Cmdsl_allcTmpStrBldrs(bma_Cmdsl *pSelf, size_t num, bma_CmdslTmpStrBldrsVec *pOut);
 void bma_Cmdsl_freeTmpStrBldrs(bma_Cmdsl *pSelf, bma_CmdslTmpStrBldrsVec *pTmpStrBldrs);
 
@@ -845,7 +848,7 @@ void bma_Cmdsl_ctor_ext(bma_Cmdsl *pSelf, char escapeChar, bma_IMemAlloc *pAlloc
 }
 
 void bma_Cmdsl_dtor(bma_Cmdsl *pSelf, bma_IMemAlloc *pAlloc) {
-	(void)pAlloc; // bma_Cmdsl has its own
+	(void)pAlloc; /* bma_Cmdsl has its own */
 	if (pSelf->pRootNode != NULL) {
 		(*pSelf->pRootNode->pDestruct)(pSelf->pRootNode, pSelf->pAlloc);
 		bma_free_ext(pSelf->pAlloc, pSelf->pRootNode);
@@ -1340,6 +1343,16 @@ bma_bool_t bma_Cmdsl_parseStr_ext(bma_Cmdsl *pSelf, const char *pStr, bma_StrBld
 	return bma_Cmdsl_parseMem_ext(pSelf, pStr, len, pErrFormatter);
 }
 
+bma_bool_t bma_Cmdsl_eval(bma_Cmdsl *pSelf, bma_StrBldr *pDst) {
+	bma_assert(pSelf != NULL);
+	bma_assert(pDst != NULL);
+	if (pSelf->pRootNode == NULL) {
+		bma_StrBldr_appndStr(pDst, "No template has been parsed");
+		return BMA_FALSE;
+	}
+	return (*pSelf->pRootNode->pEval)(pSelf->pRootNode, pDst, pSelf);
+}
+
 void bma_Cmdsl_allcTmpStrBldrs(bma_Cmdsl *pSelf, size_t num, bma_CmdslTmpStrBldrsVec *pOut) {
 	size_t numExstng, rest, i, n;
 	bma_assert(pSelf != NULL);
@@ -1473,6 +1486,24 @@ void test_parseSimpleText(void) {
 	(*cmdsl.pRootNode->pEval)(cmdsl.pRootNode, &b, &cmdsl);
 	BMA_EXPECT(strcmp(bma_StrBldr_getStr(&b), ",") == 0);
 	bma_StrBldr_dtor(&b, NULL);
+	bma_Cmdsl_dtor(&cmdsl, NULL);
+}
+
+void test_evalApi(void) {
+	bma_Cmdsl cmdsl;
+	bma_StrBldr out;
+	bma_Cmdsl_ctor(&cmdsl);
+	bma_StrBldr_ctor(&out);
+	BMA_EXPECT(!bma_Cmdsl_eval(&cmdsl, &out));
+	bma_StrBldr_clear(&out);
+	BMA_EXPECT(bma_Cmdsl_parseStr(&cmdsl, "hello"));
+	BMA_EXPECT(bma_Cmdsl_eval(&cmdsl, &out));
+	BMA_EXPECT(strcmp(bma_StrBldr_getStr(&out), "hello") == 0);
+	bma_StrBldr_clear(&out);
+	BMA_EXPECT(bma_Cmdsl_parseStr(&cmdsl, "%missing()"));
+	BMA_EXPECT(!bma_Cmdsl_eval(&cmdsl, &out));
+	BMA_EXPECT(strstr(bma_StrBldr_getStr(&out), "missing") != NULL);
+	bma_StrBldr_dtor(&out, NULL);
 	bma_Cmdsl_dtor(&cmdsl, NULL);
 }
 
@@ -1720,6 +1751,7 @@ BMA_MAIN(argc, argv) {
 	BMA_TEST(test_construct);
 	BMA_TEST(test_setGetVariable);
 	BMA_TEST(test_parseSimpleText);
+	BMA_TEST(test_evalApi);
 	BMA_TEST(test_parseEscapes);
 	BMA_TEST(test_parseMalformedEscapes);
 	BMA_TEST(test_setGet);

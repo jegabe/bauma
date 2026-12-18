@@ -103,11 +103,57 @@ bma_bool_t bma_runCmd_ext(const char *pCmd, int *pExitCode, bma_StrBldr *pOut, b
 */
 #define bma_runCmd(pCmd, pExitCode, pOut) bma_runCmd_ext(pCmd, pExitCode, pOut, NULL)
 
+/*! \brief Appends one escaped argument for bma_runCmd. */
+void bma_procAppndArg(bma_StrBldr *pDst, const char *pArg);
+
 #ifdef __cplusplus
 	} /* extern "C" */
 #endif
 
 #if (defined(BMA_PROC_IMPL) || defined(BMA_IMPL))
+
+#include <string.h>
+
+void bma_procAppndArg(bma_StrBldr *pDst, const char *pArg) {
+	size_t i;
+	bma_assert(pDst != NULL);
+	bma_assert(pArg != NULL);
+	bma_StrBldr_appndChr(pDst, '"', 1U);
+#if BMA_IS_WINDOWS
+	i = 0;
+	while (pArg[i] != '\0') {
+		size_t slashes = 0;
+		while (pArg[i] == '\\') {
+			++slashes;
+			++i;
+		}
+		if (pArg[i] == '"' || pArg[i] == '\0') {
+			bma_StrBldr_appndChr(pDst, '\\', slashes * 2U);
+			if (pArg[i] == '"') bma_StrBldr_appndChr(pDst, '\\', 1U);
+		}
+		else {
+			bma_StrBldr_appndChr(pDst, '\\', slashes);
+		}
+		if (pArg[i] != '\0') {
+			bma_StrBldr_appndChr(pDst, pArg[i], 1U);
+			++i;
+		}
+	}
+	bma_StrBldr_appndChr(pDst, '"', 1U);
+#else
+	{
+		size_t len = strlen(pArg);
+		size_t end = len;
+		while (end > 0 && pArg[end - 1U] == '\\') --end;
+		for (i = 0; i < end; ++i) {
+			if (pArg[i] == '"') bma_StrBldr_appndChr(pDst, '\\', 1U);
+			bma_StrBldr_appndChr(pDst, pArg[i], 1U);
+		}
+		bma_StrBldr_appndChr(pDst, '"', 1U);
+		bma_StrBldr_appndChr(pDst, '\\', len - end);
+	}
+#endif
+}
 
 #if BMA_IS_WINDOWS
 	#include <limits.h>
@@ -1195,6 +1241,26 @@ void test_quotedArgsAndExitCode(void) {
 #endif
 }
 
+void test_appendArgument(void) {
+#if BMA_IS_POSIX
+	bma_StrBldr cmd, out;
+	int exitCode = 0;
+	bma_StrBldr_ctor(&cmd);
+	bma_StrBldr_ctor(&out);
+	bma_StrBldr_appndStr(&cmd, "printf \"<%s>|<%s>|<%s>\" ");
+	bma_procAppndArg(&cmd, "two words");
+	bma_StrBldr_appndChr(&cmd, ' ', 1U);
+	bma_procAppndArg(&cmd, "a\\\"b");
+	bma_StrBldr_appndChr(&cmd, ' ', 1U);
+	bma_procAppndArg(&cmd, "ends in slash\\");
+	BMA_EXPECT(bma_runCmd(bma_StrBldr_getStr(&cmd), &exitCode, &out));
+	BMA_EXPECT(exitCode == 0);
+	BMA_EXPECT(strcmp(bma_StrBldr_getStr(&out), "<two words>|<a\\\"b>|<ends in slash\\>") == 0);
+	bma_StrBldr_dtor(&out, NULL);
+	bma_StrBldr_dtor(&cmd, NULL);
+#endif
+}
+
 void test_missingCommand(void) {
 #if BMA_IS_POSIX
 	bma_StrBldr out;
@@ -1255,6 +1321,7 @@ BMA_MAIN(argc, argv) {
 	BMA_TEST(test_echo);
 	BMA_TEST(test_echoNonAscii);
 	BMA_TEST(test_quotedArgsAndExitCode);
+	BMA_TEST(test_appendArgument);
 	BMA_TEST(test_missingCommand);
 	BMA_TEST(test_getVsIncDir);
 

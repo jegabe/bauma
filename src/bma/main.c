@@ -3,8 +3,10 @@
 #define BMA_IMPL
 #include "ccal.h"
 #include "cmdln.h"
+#include "cmdsl.h"
 #include "fs.h"
 #include "nj.h"
+#include "proc.h"
 #include "scninc.h"
 #include "log.h"
 
@@ -21,24 +23,6 @@ typedef struct bma_CmdLnArgs {
 	const char *pFilePath;
 	const char *pBldFldr;
 } BmaCmdLnArgs;
-
-typedef struct bma_BuildInfo {
-	bma_FlNmSet srcFls; /* Sources files relative to <project root>/src */
-} bma_BuildInfo;
-
-void bma_BuildInfo_ctor_ext(bma_BuildInfo *pSelf, bma_IMemAlloc *pAlloc) {
-	bma_assert(pSelf != NULL);
-	bma_assert(pAlloc != NULL);
-	bma_FlNmSet_ctor_ext(&pSelf->srcFls, pAlloc);
-}
-
-#define bma_BuildInfo_ctor(pSelf) bma_BuildInfo_ctor_ext(pSelf, bma_getDfltMemAlloc())
-
-void bma_BuildInfo_dtor(bma_BuildInfo *pSelf, bma_IMemAlloc *pAlloc) {
-	bma_assert(pSelf != NULL);
-	bma_assert(pAlloc != NULL);
-	bma_FlNmSet_dtor(&pSelf->srcFls, pAlloc);
-}
 
 bma_NjNode* bma_rdNjFile(const char *pPath) {
 	bma_NjNode* pRet = NULL;
@@ -136,7 +120,11 @@ bma_bool_t bma_fltrSrcFls(const bma_DirEnt *pEnt, void *pOptUsrDta) {
 	if (pEnt->type != BMA_DIR_ENT_TYPE_FILE) return BMA_FALSE;
 	return (bma_endsWth(pEnt->pName, ".c") ||
 	        bma_endsWth(pEnt->pName, ".cpp") ||
-	        bma_endsWth(pEnt->pName, ".cxx"));
+	        bma_endsWth(pEnt->pName, ".cc") ||
+	        bma_endsWth(pEnt->pName, ".cxx") ||
+	        bma_endsWth(pEnt->pName, ".s") ||
+	        bma_endsWth(pEnt->pName, ".S") ||
+	        bma_endsWth(pEnt->pName, ".asm"));
 }
 
 void bma_appndEachFlNmToStrBldr(void *pCurrentElement, void *pOptUsrDta) {
@@ -149,19 +137,22 @@ void bma_appndEachFlNmToStrBldr(void *pCurrentElement, void *pOptUsrDta) {
 }
 
 
-void bma_getPrjNmFromSrcSubDir(bma_StrBldr *pOut, const char *pSrcDir) {
+bma_bool_t bma_getPrjNmFromSrcSubDir(bma_StrBldr *pOut, const char *pSrcDir) {
 	bma_FlNmSet set;
+	bma_bool_t result = BMA_FALSE;
 	bma_assert(pOut != NULL);
 	bma_assert(pSrcDir != NULL);
 	bma_FlNmSet_ctor(&set);
-	bma_scnFrFles(pSrcDir, &set, BMA_FALSE, &bma_fltrDirs, NULL);
+	if (!bma_scnFrFles(pSrcDir, &set, BMA_FALSE, &bma_fltrDirs, NULL)) goto out;
 	if (bma_FlNmSet_getSz(&set) != 1U) {
 		bma_StrBldr_clear(pOut);
 		goto out;
 	}
 	bma_FlNmSet_each(&set, &bma_appndEachFlNmToStrBldr, pOut);
+	result = BMA_TRUE;
 out:
 	bma_FlNmSet_dtor(&set, NULL);
+	return result;
 }
 
 bma_bool_t bma_isVldPrjNm(const char *pPrjNm) {
@@ -178,15 +169,6 @@ bma_bool_t bma_isVldPrjNm(const char *pPrjNm) {
 	return BMA_TRUE;
 }
 
-typedef unsigned int bma_PrjTp;
-
-#define BMA_PRJ_TP_INVLD        ((bma_PrjTp)0)
-#define BMA_PRJ_TP_HDR_ONLY_LIB ((bma_PrjTp)1)
-#define BMA_PRJ_TP_STTC_LIB     ((bma_PrjTp)2)
-#define BMA_PRJ_TP_DMC_LIB      ((bma_PrjTp)3)
-#define BMA_PRJ_TP_APPLCTN      ((bma_PrjTp)4)
-#define BMA_PRJ_TP_NUM          ((bma_PrjTp)5)
-
 bma_bool_t bma_hsMainCFl(const char *pSrcFldr, const char *pPrjNm) {
 	bma_StrBldr path;
 	bma_bool_t rslt;
@@ -201,226 +183,320 @@ bma_bool_t bma_hsMainCFl(const char *pSrcFldr, const char *pPrjNm) {
 	return rslt;
 }
 
-bma_bool_t bma_hsMainCppFl(const char *pSrcFldr, const char *pPrjNm) {
-	bma_StrBldr path;
-	bma_bool_t rslt = BMA_FALSE;
-	bma_assert(pSrcFldr != NULL);
-	bma_assert(pPrjNm != NULL);
-	bma_StrBldr_ctor(&path);
-	bma_StrBldr_appndStr(&path, pSrcFldr);
-	bma_entrPth(&path, pPrjNm);
-	bma_entrPth(&path, "main.cpp");
-	if (bma_isFile(bma_StrBldr_getStr(&path))) {
-		rslt = BMA_TRUE;
-		goto out;
-	}
-	bma_leavPth(&path);
-	bma_entrPth(&path, "main.cc");
-	if (bma_isFile(bma_StrBldr_getStr(&path))) {
-		rslt = BMA_TRUE;
-		goto out;
-	}
-	bma_leavPth(&path);
-	bma_entrPth(&path, "main.cxx");
-	if (bma_isFile(bma_StrBldr_getStr(&path))) {
-		rslt = BMA_TRUE;
-		goto out;
-	}
-out:
-	bma_StrBldr_dtor(&path, NULL);
-	return rslt;
-}
-
 bma_bool_t rdTrgetTupleFrmPrfl(bma_NjNode *pRoot, bma_StrBldr *pOut) {
 	bma_bool_t rslt = BMA_FALSE;
 	bma_NjNode *pTrgtSttngs;
+	bma_StrBldr part;
+	const char *fields[] = { "cpu", "vendor", "os", "abi", "build" };
+	size_t i;
 	bma_assert(pRoot != NULL);
 	bma_assert(pOut != NULL);
+	bma_StrBldr_ctor(&part);
 	pTrgtSttngs = bma_njGet(pRoot, "target");
 	if (pTrgtSttngs == NULL) goto out;
-	if (!bma_njGetString(pOut, pTrgtSttngs, "cpu")) goto out;
-	bma_StrBldr_appndChr(pOut, '-', 1U);
-	if (!bma_njGetString(pOut, pTrgtSttngs, "vendor")) goto out;
-	bma_StrBldr_appndChr(pOut, '-', 1U);
-	if (!bma_njGetString(pOut, pTrgtSttngs, "os")) goto out;
-	bma_StrBldr_appndChr(pOut, '-', 1U);
-	if (!bma_njGetString(pOut, pTrgtSttngs, "abi")) goto out;
-	bma_StrBldr_appndChr(pOut, '-', 1U);
-	if (!bma_njGetString(pOut, pTrgtSttngs, "build")) goto out;
+	for (i = 0; i < bma_ary_sz(fields); ++i) {
+		bma_StrBldr_clear(&part);
+		if (!bma_njGetString(&part, pTrgtSttngs, fields[i]) ||
+		    bma_StrBldr_getSz(&part) == 0 ||
+		    !bma_isVldPrjNm(bma_StrBldr_getStr(&part))) goto out;
+		if (i != 0) bma_StrBldr_appndChr(pOut, '-', 1U);
+		bma_StrBldr_appndStr(pOut, bma_StrBldr_getStr(&part));
+	}
 	rslt = BMA_TRUE;
 out:
+	bma_StrBldr_dtor(&part, NULL);
 	return rslt;
 }
 
-bma_bool_t bma_strNodeToFlNmSet(bma_NjNode *pArrElem, void *pUserData) {
-	bma_StrBldr b;
-	bma_bool_t ok;
-	bma_FlNmSet *p;
-	bma_assert(pArrElem != NULL);
-	bma_assert(pUserData != NULL);
-	p = (bma_FlNmSet*)pUserData;
-	bma_StrBldr_ctor_ext(&b, p->impl.pAlloc); /* TODO getter needed to get alloc */
-	ok = bma_njGetString(&b, pArrElem, "") && (bma_StrBldr_getSz(&b) > 0);
-	if (ok) {
-		char *pFlNm = bma_StrBldr_rlse(&b);
-		bma_FlNmSet_put(p, &pFlNm);
+typedef struct bma_BldArg {
+	const char *pValue;
+	unsigned int flag;
+	unsigned int *pUsed;
+} bma_BldArg;
+
+#define BMA_BLD_ARG_SRC 1U
+#define BMA_BLD_ARG_OBJ 2U
+#define BMA_BLD_ARG_EXE 4U
+#define BMA_BLD_ARG_INCS 8U
+
+bma_bool_t bma_bldCmdArg(bma_StrBldr *pDst, bma_Cmdsl *pCmdsl, void *pUserData,
+                         const bma_StrBldr *pParams, size_t numParams) {
+	bma_BldArg *pArg = (bma_BldArg*)pUserData;
+	(void)pCmdsl;
+	(void)pParams;
+	if (numParams != 0) {
+		bma_StrBldr_appndStr(pDst, "Build template functions take no arguments");
+		return BMA_FALSE;
 	}
-	bma_StrBldr_dtor(&b, NULL);
-	return BMA_TRUE; /* don't abort for-each */
+	*pArg->pUsed |= pArg->flag;
+	if (pArg->pValue != NULL) bma_procAppndArg(pDst, pArg->pValue);
+	return BMA_TRUE;
 }
 
-void bma_rdBldInfo(const char *pBldFldr, bma_BuildInfo *pOut) {
-	bma_StrBldr path;
-	bma_NjNode *pRoot = NULL;
-	bma_NjNode *pSrces;
-	bma_assert(pBldFldr != NULL);
-	bma_assert(pOut != NULL);
+bma_bool_t bma_runBldCmd(const char *pTemplate, const char *pSrc, const char *pObj,
+                         const char *pExe, const char *pInc, unsigned int required) {
+	bma_bool_t result = BMA_FALSE;
+	bma_Cmdsl cmdsl;
+	bma_CmdslFuncWthUsrData func;
+	bma_StrBldr cmd;
+	bma_StrBldr output;
+	unsigned int used = 0;
+	bma_BldArg args[4];
+	const char *names[] = { "src", "obj", "exe", "incs" };
+	size_t i;
+	int exitCode;
+	args[0].pValue = pSrc; args[0].flag = BMA_BLD_ARG_SRC;
+	args[1].pValue = pObj; args[1].flag = BMA_BLD_ARG_OBJ;
+	args[2].pValue = pExe; args[2].flag = BMA_BLD_ARG_EXE;
+	args[3].pValue = pInc; args[3].flag = BMA_BLD_ARG_INCS;
+	bma_Cmdsl_ctor(&cmdsl);
+	bma_StrBldr_ctor(&cmd);
+	bma_StrBldr_ctor(&output);
+	memset(&func, 0, sizeof(func));
+	func.pFunc = &bma_bldCmdArg;
+	for (i = 0; i < bma_ary_sz(args); ++i) {
+		bma_BldArg *pArg;
+		args[i].pUsed = &used;
+		pArg = bma_malloc_d(bma_BldArg);
+		*pArg = args[i];
+		func.pUserData = pArg;
+		if (!bma_Cmdsl_addFunc(&cmdsl, names[i], &func)) {
+			bma_free(pArg);
+			fprintf(stderr, "Could not register build template function '%s'.\n", names[i]);
+			goto out;
+		}
+	}
+	if (!bma_Cmdsl_parseStr_ext(&cmdsl, pTemplate, &output)) {
+		fprintf(stderr, "Invalid build template: %s\n", bma_StrBldr_getStr(&output));
+		goto out;
+	}
+	if (!bma_Cmdsl_eval(&cmdsl, &cmd)) {
+		fprintf(stderr, "Could not evaluate build template: %s\n", bma_StrBldr_getStr(&cmd));
+		goto out;
+	}
+	if ((used & required) != required) {
+		fprintf(stderr, "Build template is missing a required path function.\n");
+		goto out;
+	}
+	printf("%s\n", bma_StrBldr_getStr(&cmd));
+	fflush(stdout);
+	if (!bma_runCmd(bma_StrBldr_getStr(&cmd), &exitCode, &output)) {
+		fprintf(stderr, "Could not run command: %s\n%s", bma_StrBldr_getStr(&cmd), bma_StrBldr_getStr(&output));
+		goto out;
+	}
+	if (bma_StrBldr_getSz(&output) != 0) {
+		fprintf(stderr, "%s", bma_StrBldr_getStr(&output));
+	}
+	if (exitCode != 0) {
+		fprintf(stderr, "Command exited with code %d.\n", exitCode);
+		goto out;
+	}
+	result = BMA_TRUE;
+out:
+	bma_StrBldr_dtor(&output, NULL);
+	bma_StrBldr_dtor(&cmd, NULL);
+	bma_Cmdsl_dtor(&cmdsl, NULL);
+	return result;
+}
+
+bma_bool_t bma_wrtBldInfo(const char *pBldFldr, const char *pSrc) {
+	bma_bool_t result = BMA_FALSE;
+	bma_bool_t tmpCreated = BMA_FALSE;
+	bma_StrBldr path, content;
+	bma_NjNode *pRoot, *pSources;
+	FILE *pFile = NULL;
+#if BMA_IS_WINDOWS
+	wchar_t tmp[MAX_PATH];
+	wchar_t *pDir = NULL;
+	wchar_t *pPath = NULL;
+#else
+	char *pTmp = NULL;
+	int fd;
+#endif
 	bma_StrBldr_ctor(&path);
+	bma_StrBldr_ctor(&content);
+	pRoot = bma_njNewObj();
+	pSources = bma_njNewArr();
+	bma_njArrAppnd(pSources, bma_njNewStr(pSrc));
+	bma_njObjAppnd(pRoot, bma_njNewStr("srces"), pSources);
+	bma_njToStr(&content, pRoot);
 	bma_StrBldr_appndStr(&path, pBldFldr);
 	bma_entrPth(&path, BMA_BLDINFO_FL_NAME);
-	if (!bma_isFile(bma_StrBldr_getStr(&path))) goto out;
-	pRoot = bma_rdNjFile(bma_StrBldr_getStr(&path));
-	if (pRoot == NULL) goto out;
-        pSrces = bma_njGet(pRoot, "srces");
-	if (pSrces == NULL) {
-		bma_njArrEach(pSrces, &bma_strNodeToFlNmSet, &pOut->srcFls);
+#if BMA_IS_WINDOWS
+	pDir = bma_strWdup(pBldFldr);
+	pPath = bma_strWdup(bma_StrBldr_getStr(&path));
+	if (GetTempFileNameW(pDir, L"bma", 0, tmp) == 0) goto out;
+	tmpCreated = BMA_TRUE;
+	pFile = _wfopen(tmp, L"wb");
+#else
+	bma_StrBldr_appndStr(&path, ".tmp.XXXXXX");
+	pTmp = bma_strdup(bma_StrBldr_getStr(&path));
+	bma_StrBldr_rsz(&path, bma_StrBldr_getSz(&path) - strlen(".tmp.XXXXXX"));
+	fd = mkstemp(pTmp);
+	if (fd < 0) goto out;
+	tmpCreated = BMA_TRUE;
+	pFile = fdopen(fd, "wb");
+	if (pFile == NULL) (void)close(fd);
+#endif
+	if (pFile == NULL) goto out;
+	if (fwrite(bma_StrBldr_getStr(&content), 1U, bma_StrBldr_getSz(&content), pFile) != bma_StrBldr_getSz(&content)) {
+		(void)fclose(pFile);
+		pFile = NULL;
+		goto out;
 	}
+	if (fclose(pFile) != 0) {
+		pFile = NULL;
+		goto out;
+	}
+	pFile = NULL;
+#if BMA_IS_WINDOWS
+	result = MoveFileExW(tmp, pPath, MOVEFILE_REPLACE_EXISTING) != 0;
+#else
+	result = rename(pTmp, bma_StrBldr_getStr(&path)) == 0;
+#endif
+	if (result) tmpCreated = BMA_FALSE;
 out:
+	if (!result) fprintf(stderr, "Could not write build state '%s'.\n", bma_StrBldr_getStr(&path));
+	if (tmpCreated) {
+#if BMA_IS_WINDOWS
+		if (!DeleteFileW(tmp)) fprintf(stderr, "Could not remove temporary build state.\n");
+#else
+		if (unlink(pTmp) != 0) fprintf(stderr, "Could not remove temporary build state '%s'.\n", pTmp);
+#endif
+	}
+#if BMA_IS_WINDOWS
+	bma_free(pPath);
+	bma_free(pDir);
+#else
+	bma_free(pTmp);
+#endif
 	bma_njDelete(pRoot);
+	bma_StrBldr_dtor(&content, NULL);
 	bma_StrBldr_dtor(&path, NULL);
-}
-
-void bma_ppStrToFl(void *pCurrentElement, void *pOptUsrDta) {
-	char **ppStr = (char**)pCurrentElement;
-	FILE *pFl = (FILE*)pOptUsrDta;
-	bma_assert(ppStr != NULL);
-	bma_assert(*ppStr != NULL);
-	bma_assert(pFl != NULL);
-	/* TODO escaping of file name */
-	fprintf(pFl, "\t\t%s\n", *ppStr);
-}
-
-bma_bool_t bma_wrtBldInfo(const char *pBldFldr, bma_BuildInfo *pIn) {
-	bma_bool_t rslt = BMA_FALSE;
-	bma_StrBldr path;
-	FILE *pFl = NULL;
-	bma_assert(pBldFldr != NULL);
-	bma_assert(pIn != NULL);
-	bma_StrBldr_ctor(&path);
-	bma_StrBldr_appndStr(&path, pBldFldr);
-	bma_entrPth(&path, BMA_BLDINFO_FL_NAME);
-	pFl = bma_fopen_wrt(bma_StrBldr_getStr(&path));
-	if (pFl == NULL) goto out;
-	fputs("{\n", pFl);
-	fputs("\tsrces: [\n", pFl);
-	bma_FlNmSet_each(&pIn->srcFls, &bma_ppStrToFl, pFl);
-	fputs("\t]\n", pFl);
-	fputs("}\n", pFl);
-	rslt = BMA_TRUE;
-out:
-	if (pFl) {
-		fclose(pFl);
-	}
-	bma_StrBldr_dtor(&path, NULL);
-	return rslt;
+	return result;
 }
 
 bma_bool_t build(const char *pBldFldr) {
 	bma_bool_t result = BMA_FALSE;
-	bma_PrjTp prjTp = BMA_PRJ_TP_INVLD;
-	bma_bool_t isCpp = BMA_FALSE;
-	bma_StrBldr path;
-	bma_StrBldr cwd;
-	bma_StrBldr prjNm;
-	bma_StrBldr bldFldr;
-	bma_StrBldr trgtTpl;
+	bma_StrBldr path, cwd, prjNm, bldFldr, trgtTpl;
+	bma_StrBldr src, relSrc, obj, exe, inc, incFlag, cCmd, lnkCmd;
 	bma_FlNmSet srcFls;
 	bma_NjNode *pRoot = NULL;
-	bma_BuildInfo bldInfo; /* read from and written to <build folder>/bld_info.nj */
 	bma_StrBldr_ctor(&path);
 	bma_StrBldr_ctor(&cwd);
 	bma_StrBldr_ctor(&prjNm);
 	bma_StrBldr_ctor(&bldFldr);
 	bma_StrBldr_ctor(&trgtTpl);
+	bma_StrBldr_ctor(&src);
+	bma_StrBldr_ctor(&relSrc);
+	bma_StrBldr_ctor(&obj);
+	bma_StrBldr_ctor(&exe);
+	bma_StrBldr_ctor(&inc);
+	bma_StrBldr_ctor(&incFlag);
+	bma_StrBldr_ctor(&cCmd);
+	bma_StrBldr_ctor(&lnkCmd);
 	bma_FlNmSet_ctor(&srcFls);
-	bma_BuildInfo_ctor(&bldInfo);
 	if (!bma_getHomeDir(&path)) {
 		fprintf(stderr, "Could not determine home directory.\n");
-		fflush(stderr);
-		goto out;	
+		goto out;
 	}
 	bma_entrPth(&path, BMA_HME_SUB_DIR);
 	bma_entrPth(&path, BMA_DFLT_PRFL_NAME);
-	if (!bma_isFile(bma_StrBldr_getStr(&path))) {
-		fprintf(stderr, "Default profile file '%s' not found.\n", bma_StrBldr_getStr(&path));
-		fflush(stderr);
-		goto out;
-	}
 	pRoot = bma_rdNjFile(bma_StrBldr_getStr(&path));
+	if (pRoot == NULL) goto out;
 	bma_StrBldr_clear(&path);
 	if (!rdTrgetTupleFrmPrfl(pRoot, &trgtTpl)) {
-		fprintf(stderr, "Couldn't read target tuple (cpu, vendor, os, abi, build) from profile file.");
+		fprintf(stderr, "Invalid target tuple (cpu, vendor, os, abi, build) in profile.\n");
+		goto out;
+	}
+	if (!bma_njGetString(&cCmd, pRoot, "c") || bma_StrBldr_getSz(&cCmd) == 0 ||
+	    !bma_njGetString(&lnkCmd, pRoot, "lnk") || bma_StrBldr_getSz(&lnkCmd) == 0) {
+		fprintf(stderr, "Profile must define C compiler and linker templates 'c' and 'lnk'.\n");
 		goto out;
 	}
 	if (!bma_getCwd(&cwd)) {
 		fprintf(stderr, "Could not determine current working directory.\n");
-		fflush(stderr);
 		goto out;
 	}
 	if (pBldFldr[0] != '\0') {
 		bma_StrBldr_appndStr(&bldFldr, pBldFldr);
 	}
 	else {
-		/* derive build folder from CWD */
 		bma_StrBldr_appndStrN(&bldFldr, bma_StrBldr_getStr(&cwd), bma_StrBldr_getSz(&cwd));
 		bma_entrPth(&bldFldr, BMA_BLDFLDR_NAME);
 		bma_entrPth(&bldFldr, bma_StrBldr_getStr(&trgtTpl));
 	}
-	if (!bma_creatDirs(bma_StrBldr_getStr(&bldFldr))) {
-		fprintf(stderr, "Couldn't create build directory '%s'.\n", bma_StrBldr_getStr(&bldFldr));
-		fflush(stderr);
-		goto out;
-	}
-	bma_rdBldInfo(bma_StrBldr_getStr(&bldFldr), &bldInfo);
 	bma_StrBldr_appndStrN(&path, bma_StrBldr_getStr(&cwd), bma_StrBldr_getSz(&cwd));
 	bma_entrPth(&path, "src");
 	if (!bma_isDir(bma_StrBldr_getStr(&path))) {
 		fprintf(stderr, "'src/' subdirectory not found.\n");
-		fflush(stderr);
 		goto out;
 	}
-	bma_getPrjNmFromSrcSubDir(&prjNm, bma_StrBldr_getStr(&path));
-	if (bma_StrBldr_getSz(&prjNm) == 0) {
-		fprintf(stderr, "Can't extract project name from 'src/' sub directory name' .\n");
-		fflush(stderr);
+	if (!bma_getPrjNmFromSrcSubDir(&prjNm, bma_StrBldr_getStr(&path))) {
+		fprintf(stderr, "Expected exactly one project directory in 'src/'.\n");
 		goto out;
 	}
 	if (!bma_isVldPrjNm(bma_StrBldr_getStr(&prjNm))) {
-		fprintf(stderr, "'%s' is not a valid project name. It must consist of [A-Za-z0-9_-] characters'\n", bma_StrBldr_getStr(&prjNm));
-		fflush(stderr);
+		fprintf(stderr, "'%s' is not a valid project name; use [A-Za-z0-9_-].\n", bma_StrBldr_getStr(&prjNm));
 		goto out;
 	}
-	if (bma_hsMainCFl(bma_StrBldr_getStr(&path), bma_StrBldr_getStr(&prjNm))) {
-		prjTp = BMA_PRJ_TP_APPLCTN;
-		isCpp = BMA_FALSE;
-	}
-	else if (bma_hsMainCppFl(bma_StrBldr_getStr(&path), bma_StrBldr_getStr(&prjNm))) {
-		prjTp = BMA_PRJ_TP_APPLCTN;
-		isCpp = BMA_FALSE;
-	}
-	else {
-		fprintf(stderr, "Can't figure out project type for project '%s'\n", bma_StrBldr_getStr(&prjNm));
-		fflush(stderr);
+	if (!bma_hsMainCFl(bma_StrBldr_getStr(&path), bma_StrBldr_getStr(&prjNm)) ||
+	    !bma_scnFrFles(bma_StrBldr_getStr(&path), &srcFls, BMA_TRUE, &bma_fltrSrcFls, NULL) ||
+	    bma_FlNmSet_getSz(&srcFls) != 1U) {
+		fprintf(stderr, "Only a single C application source 'src/%s/main.c' is supported.\n", bma_StrBldr_getStr(&prjNm));
 		goto out;
 	}
-
-	bma_scnFrFles(bma_StrBldr_getStr(&path), &srcFls, BMA_TRUE, &bma_fltrSrcFls, NULL);
-	bma_wrtBldInfo(bma_StrBldr_getStr(&bldFldr), &bldInfo);
+	bma_StrBldr_appndStr(&relSrc, bma_StrBldr_getStr(&prjNm));
+	bma_entrPth(&relSrc, "main.c");
+	bma_StrBldr_appndStr(&src, bma_StrBldr_getStr(&path));
+	bma_entrPth(&src, bma_StrBldr_getStr(&relSrc));
+	bma_StrBldr_appndStr(&obj, bma_StrBldr_getStr(&bldFldr));
+	bma_entrPth(&obj, "main.o");
+	bma_StrBldr_appndStr(&exe, bma_StrBldr_getStr(&bldFldr));
+	bma_entrPth(&exe, bma_StrBldr_getStr(&prjNm));
+#if BMA_IS_WINDOWS
+	bma_StrBldr_appndStr(&exe, ".exe");
+#endif
+	bma_StrBldr_appndStr(&inc, bma_StrBldr_getStr(&cwd));
+	bma_entrPth(&inc, "include");
+	if (bma_isDir(bma_StrBldr_getStr(&inc))) {
+		if (!bma_njGetString(&incFlag, pRoot, "incflag") || bma_StrBldr_getSz(&incFlag) == 0) {
+			fprintf(stderr, "Profile must define 'incflag' when 'include/' exists.\n");
+			goto out;
+		}
+		bma_StrBldr_appndStr(&incFlag, bma_StrBldr_getStr(&inc));
+	}
+	if (!bma_creatDirs(bma_StrBldr_getStr(&bldFldr))) {
+		fprintf(stderr, "Couldn't create build directory '%s'.\n", bma_StrBldr_getStr(&bldFldr));
+		goto out;
+	}
+	if (!bma_runBldCmd(bma_StrBldr_getStr(&cCmd), bma_StrBldr_getStr(&src), bma_StrBldr_getStr(&obj),
+	                   bma_StrBldr_getStr(&exe), bma_StrBldr_getSz(&incFlag) ? bma_StrBldr_getStr(&incFlag) : NULL,
+	                   BMA_BLD_ARG_SRC | BMA_BLD_ARG_OBJ |
+	                   (bma_StrBldr_getSz(&incFlag) ? BMA_BLD_ARG_INCS : 0U))) goto out;
+	if (!bma_isFile(bma_StrBldr_getStr(&obj))) {
+		fprintf(stderr, "Compiler did not produce '%s'.\n", bma_StrBldr_getStr(&obj));
+		goto out;
+	}
+	if (!bma_runBldCmd(bma_StrBldr_getStr(&lnkCmd), bma_StrBldr_getStr(&src), bma_StrBldr_getStr(&obj),
+	                   bma_StrBldr_getStr(&exe), NULL, BMA_BLD_ARG_OBJ | BMA_BLD_ARG_EXE)) goto out;
+	if (!bma_isFile(bma_StrBldr_getStr(&exe))) {
+		fprintf(stderr, "Linker did not produce '%s'.\n", bma_StrBldr_getStr(&exe));
+		goto out;
+	}
+	if (!bma_wrtBldInfo(bma_StrBldr_getStr(&bldFldr), bma_StrBldr_getStr(&relSrc))) goto out;
 	result = BMA_TRUE;
 out:
 	bma_njDelete(pRoot);
-	bma_BuildInfo_dtor(&bldInfo, NULL);
 	bma_FlNmSet_dtor(&srcFls, NULL);
+	bma_StrBldr_dtor(&lnkCmd, NULL);
+	bma_StrBldr_dtor(&cCmd, NULL);
+	bma_StrBldr_dtor(&incFlag, NULL);
+	bma_StrBldr_dtor(&inc, NULL);
+	bma_StrBldr_dtor(&exe, NULL);
+	bma_StrBldr_dtor(&obj, NULL);
+	bma_StrBldr_dtor(&relSrc, NULL);
+	bma_StrBldr_dtor(&src, NULL);
 	bma_StrBldr_dtor(&trgtTpl, NULL);
 	bma_StrBldr_dtor(&bldFldr, NULL);
 	bma_StrBldr_dtor(&prjNm, NULL);

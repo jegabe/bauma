@@ -62,7 +62,7 @@ typedef struct bma_ScnndIncldStmt {
 } bma_ScnndIncldStmt;
 
 /*! \brief Destructor for bma_ScnndIncldStmt struture. de-allocates the pPath member with pAlloc */
-BMA_DEF void bma_ScnndIncldStmt_dtor(bma_ScnndIncldStmt *pSelf, bma_IMemAlloc *pAlloc);
+void bma_ScnndIncldStmt_dtor(bma_ScnndIncldStmt *pSelf, bma_IMemAlloc *pAlloc);
 
 /*! \brief Vector for storing scanned #include statements, which is the result of bma_scnFrInclds */
 BMA_DEF_VEC(bma_ScnndIncldStmtVec, bma_ScnndIncldStmt, (bma_dtor_t)&bma_ScnndIncldStmt_dtor)
@@ -76,7 +76,7 @@ Warnings are also appended when scanning succeeds and returns BMA_TRUE.
 Includes inside conditional directives are marked conditional, except inside a conventional #ifndef or
 #if !defined(NAME) file guard whose opening directive is the first conditional directive in the file.
 */
-BMA_DEF bma_bool_t bma_scnFrInclds_ext(
+bma_bool_t bma_scnFrInclds_ext(
 	const char* pFileContent, size_t fileContentLen, bma_ScnndIncldStmtVec *pOut, bma_StrBldr *pErrOrWarn
 );
 
@@ -94,7 +94,7 @@ BMA_DEF bma_bool_t bma_scnFrInclds_ext(
 	extern "C" {
 #endif
 
-BMA_DEF void bma_ScnndIncldStmt_dtor(bma_ScnndIncldStmt *pSelf, bma_IMemAlloc *pAlloc) {
+void bma_ScnndIncldStmt_dtor(bma_ScnndIncldStmt *pSelf, bma_IMemAlloc *pAlloc) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pAlloc != NULL);
 	bma_free_ext(pAlloc, (void*)pSelf->pPath);
@@ -108,25 +108,25 @@ typedef unsigned int bma_scnFrInclds_ParseState;
 #define BMA_SCN_FR_INCLDS_STATE_CHAR          ((bma_scnFrInclds_ParseState)4)
 #define BMA_SCN_FR_INCLDS_STATE_RAW_STRING    ((bma_scnFrInclds_ParseState)5)
 
-BMA_DEF size_t bma_scnFrInclds_newlineLen(const char *pText, size_t textLen, size_t pos) {
+size_t bma_scnFrInclds_newlineLen(const char *pText, size_t textLen, size_t pos) {
 	if (pos >= textLen) return 0u;
 	if (pText[pos] == '\r') return (pos + 1u < textLen && pText[pos + 1u] == '\n') ? 2u : 1u;
 	return pText[pos] == '\n' ? 1u : 0u;
 }
 
-BMA_DEF size_t bma_scnFrInclds_spliceLen(const char *pText, size_t textLen, size_t pos) {
+size_t bma_scnFrInclds_spliceLen(const char *pText, size_t textLen, size_t pos) {
 	size_t newlineLen;
 	if (pos >= textLen || pText[pos] != '\\') return 0u;
 	newlineLen = bma_scnFrInclds_newlineLen(pText, textLen, pos + 1u);
 	return newlineLen == 0u ? 0u : newlineLen + 1u;
 }
 
-BMA_DEF bma_bool_t bma_scnFrInclds_isIdentChar(char c) {
+bma_bool_t bma_scnFrInclds_isIdentChar(char c) {
 	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
 	       (c >= '0' && c <= '9') || c == '_';
 }
 
-BMA_DEF bma_bool_t bma_scnFrInclds_skipDirectiveTrivia(
+bma_bool_t bma_scnFrInclds_skipDirectiveTrivia(
 	const char *pText, size_t textLen, size_t *pPos
 ) {
 	size_t pos = *pPos;
@@ -158,7 +158,7 @@ BMA_DEF bma_bool_t bma_scnFrInclds_skipDirectiveTrivia(
 	}
 }
 
-BMA_DEF bma_bool_t bma_scnFrInclds_matchDirectiveWord(
+bma_bool_t bma_scnFrInclds_matchDirectiveWord(
 	const char *pText, size_t textLen, size_t pos, const char *pWord, size_t *pAfter
 ) {
 	size_t wordPos = 0u;
@@ -176,7 +176,7 @@ BMA_DEF bma_bool_t bma_scnFrInclds_matchDirectiveWord(
 	return BMA_TRUE;
 }
 
-BMA_DEF bma_bool_t bma_scnFrInclds_matchDirectivePrefix(
+bma_bool_t bma_scnFrInclds_matchDirectivePrefix(
 	const char *pText, size_t textLen, size_t pos, const char *pPrefix
 ) {
 	size_t prefixPos = 0u;
@@ -190,7 +190,7 @@ BMA_DEF bma_bool_t bma_scnFrInclds_matchDirectivePrefix(
 	return BMA_TRUE;
 }
 
-BMA_DEF bma_bool_t bma_scnFrInclds_readIdentifier(
+bma_bool_t bma_scnFrInclds_readIdentifier(
 	const char *pText, size_t textLen, size_t *pPos, size_t *pStart, size_t *pLen
 ) {
 	size_t pos = *pPos;
@@ -204,7 +204,7 @@ BMA_DEF bma_bool_t bma_scnFrInclds_readIdentifier(
 	return BMA_TRUE;
 }
 
-BMA_DEF bma_bool_t bma_scnFrInclds_readNegatedDefinedMacro(
+bma_bool_t bma_scnFrInclds_readNegatedDefinedMacro(
 	const char *pText, size_t textLen, size_t pos, size_t *pNameStart, size_t *pNameLen
 ) {
 	size_t namePos;
@@ -240,7 +240,7 @@ BMA_DEF bma_bool_t bma_scnFrInclds_readNegatedDefinedMacro(
 	return BMA_TRUE;
 }
 
-BMA_DEF bma_bool_t bma_scnFrInclds_reportError(bma_StrBldr *pErrOrWarn, size_t pos, const char *pMessage) {
+bma_bool_t bma_scnFrInclds_reportError(bma_StrBldr *pErrOrWarn, size_t pos, const char *pMessage) {
 	if (pErrOrWarn != NULL) {
 		if (bma_StrBldr_getSz(pErrOrWarn) != 0u) bma_StrBldr_appndChr(pErrOrWarn, '\n', 1u);
 		bma_StrBldr_appndStr(pErrOrWarn, "Include scan error at offset ");
@@ -251,7 +251,7 @@ BMA_DEF bma_bool_t bma_scnFrInclds_reportError(bma_StrBldr *pErrOrWarn, size_t p
 	return BMA_FALSE;
 }
 
-BMA_DEF bma_bool_t bma_scnFrInclds_reportWarning(bma_StrBldr *pErrOrWarn, size_t pos, const char *pMessage) {
+bma_bool_t bma_scnFrInclds_reportWarning(bma_StrBldr *pErrOrWarn, size_t pos, const char *pMessage) {
 	if (pErrOrWarn != NULL) {
 		if (bma_StrBldr_getSz(pErrOrWarn) != 0u) bma_StrBldr_appndChr(pErrOrWarn, '\n', 1u);
 		bma_StrBldr_appndStr(pErrOrWarn, "Include scan warning at offset ");
@@ -262,7 +262,7 @@ BMA_DEF bma_bool_t bma_scnFrInclds_reportWarning(bma_StrBldr *pErrOrWarn, size_t
 	return BMA_TRUE;
 }
 
-BMA_DEF bma_bool_t bma_scnFrInclds_addInclude(
+bma_bool_t bma_scnFrInclds_addInclude(
 	const char *pText, size_t textLen, size_t pos, bma_IncldStmtType type,
 	bma_bool_t isCndtnl, bma_ScnndIncldStmtVec *pOut, bma_StrBldr *pErrOrWarn
 ) {
@@ -317,7 +317,7 @@ BMA_DEF bma_bool_t bma_scnFrInclds_addInclude(
 	return BMA_TRUE;
 }
 
-BMA_DEF bma_bool_t bma_scnFrInclds_ext(
+bma_bool_t bma_scnFrInclds_ext(
 	const char* pFileContent, size_t fileContentLen, bma_ScnndIncldStmtVec *pOut, bma_StrBldr *pErrOrWarn
 ) {
 	size_t pos = 0u;

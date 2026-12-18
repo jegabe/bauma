@@ -158,7 +158,7 @@ typedef unsigned int bma_CmdLnPrseRslt;
         BMA_CMDLN_PRSE_RSLT_HELP_PRINTED if help was requested and printed,
         BMA_CMDLN_PRSE_RSLT_ERR on error
 */
-BMA_DEF bma_CmdLnPrseRslt bma_CmdLn_prse(int argc, char **argv, const bma_CmdLnCmdDef *pDef, void *pOutStruct);
+bma_CmdLnPrseRslt bma_CmdLn_prse(int argc, char **argv, const bma_CmdLnCmdDef *pDef, void *pOutStruct);
 
 typedef void (*bma_CmdLn_clnup)(void*);
 
@@ -186,7 +186,7 @@ BMA_MAIN(argc, argv) {
 }
 \endcode
 */
-BMA_DEF void bma_CmdLn_prseOrExit(int argc, char **argv, const bma_CmdLnCmdDef *pDef, void *pOutStruct, bma_dtor_t pOutStructDtor, bma_CmdLn_clnup pClnUpFnc, void *pClnUpFncUsrData);
+void bma_CmdLn_prseOrExit(int argc, char **argv, const bma_CmdLnCmdDef *pDef, void *pOutStruct, bma_dtor_t pOutStructDtor, bma_CmdLn_clnup pClnUpFnc, void *pClnUpFncUsrData);
 
 #ifdef __cplusplus
 	} /* extern "C" */
@@ -208,7 +208,7 @@ BMA_DEF void bma_CmdLn_prseOrExit(int argc, char **argv, const bma_CmdLnCmdDef *
 /* Vector for holding strings without taking ownership */
 BMA_DEF_VEC(bma_CmdLnStrRefVec, const char*, NULL)
 
-BMA_DEF bma_bool_t bma_CmdLn_strCaseEq(const char *pStr1, const char *pStr2) {
+bma_bool_t bma_CmdLn_strCaseEq(const char *pStr1, const char *pStr2) {
 	size_t len1 = strlen(pStr1);
 	size_t len2 = strlen(pStr2);
 	size_t i;
@@ -221,7 +221,7 @@ BMA_DEF bma_bool_t bma_CmdLn_strCaseEq(const char *pStr1, const char *pStr2) {
 	return BMA_TRUE;
 }
 
-BMA_DEF bma_bool_t bma_CmdLn_vecHasStr(bma_CmdLnStrRefVec *pVec, const char *pStr) {
+bma_bool_t bma_CmdLn_vecHasStr(bma_CmdLnStrRefVec *pVec, const char *pStr) {
 	size_t i;
 	for (i=0; i<bma_CmdLnStrRefVec_getSz(pVec); ++i) {
 		const char *pExisting = *bma_CmdLnStrRefVec_at(pVec, i);
@@ -232,12 +232,12 @@ BMA_DEF bma_bool_t bma_CmdLn_vecHasStr(bma_CmdLnStrRefVec *pVec, const char *pSt
 	return BMA_FALSE;
 }
 
-BMA_DEF void bma_CmdLn_addStrToVec(bma_CmdLnStrRefVec *pVec, const char *pStr) {
+void bma_CmdLn_addStrToVec(bma_CmdLnStrRefVec *pVec, const char *pStr) {
 	if (bma_CmdLn_vecHasStr(pVec, pStr)) return;
 	bma_CmdLnStrRefVec_appnd(pVec, &pStr);
 }
 
-BMA_DEF void bma_CmdLn_prntHlp(int argc, char **argv, const bma_CmdLnCmdDef *pDef) {
+void bma_CmdLn_prntHlp(int argc, char **argv, const bma_CmdLnCmdDef *pDef) {
 	static const char* const typeNames[] = {
 		/* BMA_CMDLN_ARG_TYPE_FLAG       */ "bool"
 		/* BMA_CMDLN_ARG_TYPE_BOOL       */,"bool"
@@ -305,7 +305,7 @@ BMA_DEF void bma_CmdLn_prntHlp(int argc, char **argv, const bma_CmdLnCmdDef *pDe
 	}
 }
 
-BMA_DEF bma_CmdLnPrseRslt bma_CmdLn_prse(int argc, char **argv, const bma_CmdLnCmdDef *pDef, void *pOutStruct) {
+bma_CmdLnPrseRslt bma_CmdLn_prse(int argc, char **argv, const bma_CmdLnCmdDef *pDef, void *pOutStruct) {
 	int i;
 	int frstArg;
 	size_t j;
@@ -538,7 +538,7 @@ out:
 	return rslt;
 }
 
-BMA_DEF void bma_CmdLn_prseOrExit(int argc, char **argv, const bma_CmdLnCmdDef *pDef, void *pOutStruct, bma_dtor_t pOutStructDtor, bma_CmdLn_clnup pClnUpFnc, void *pClnUpFncUsrData) {
+void bma_CmdLn_prseOrExit(int argc, char **argv, const bma_CmdLnCmdDef *pDef, void *pOutStruct, bma_dtor_t pOutStructDtor, bma_CmdLn_clnup pClnUpFnc, void *pClnUpFncUsrData) {
 	int exitCode = 0;
 	bma_CmdLnPrseRslt parseResult = bma_CmdLn_prse(argc, argv, pDef, pOutStruct);
 	BMA_STATIC_ASSERT(BMA_CMDLN_NUM_PRSE_RSLTS == 3U); /* to verify switch is complete */

@@ -47,14 +47,14 @@ typedef unsigned char bma_LogLevel;
 
 typedef struct bma_Log bma_Log;
 
-BMA_DEF void bma_Log_init_ext(bma_IMemAlloc *pAlloc);
+void bma_Log_init_ext(bma_IMemAlloc *pAlloc);
 #define bma_Log_init() bma_Log_init_ext(bma_getDfltMemAlloc())
-BMA_DEF void bma_Log_clnup(void);
-BMA_DEF bma_Log *bma_Log_get_impl_(const char *pPath);
-BMA_DEF bma_bool_t bma_Log_isLoggable_impl_(bma_Log *pLog, bma_LogLevel level);
-BMA_DEF void bma_Log_log_impl_(bma_Log *pLog, bma_LogLevel level, const char *pFile, int line, const char *pFmt, ...);
+void bma_Log_clnup(void);
+bma_Log *bma_Log_get_impl_(const char *pPath);
+bma_bool_t bma_Log_isLoggable_impl_(bma_Log *pLog, bma_LogLevel level);
+void bma_Log_log_impl_(bma_Log *pLog, bma_LogLevel level, const char *pFile, int line, const char *pFmt, ...);
 
-BMA_DEF void bma_Log_addCnslSink(const char* pPath, bma_LogLevel level);
+void bma_Log_addCnslSink(const char* pPath, bma_LogLevel level);
 
 #ifdef BMA_LOG_DISABLE
 
@@ -185,7 +185,7 @@ BMA_DEF void bma_Log_addCnslSink(const char* pPath, bma_LogLevel level);
 	extern "C" {
 #endif
 
-BMA_DEF void bma_LogPtr_dtor(bma_Log **ppLog, bma_IMemAlloc *pAlloc);
+void bma_LogPtr_dtor(bma_Log **ppLog, bma_IMemAlloc *pAlloc);
 
 BMA_DEF_VEC(bma_LogPtrVec, bma_Log*, (bma_dtor_t)&bma_LogPtr_dtor)
 
@@ -208,7 +208,7 @@ typedef struct bma_LogSink {
 	void (*pHandle)(void* pThis, bma_LogMsg *pMsg);
 } bma_LogSink;
 
-BMA_DEF void bma_LogSinkPtr_dtor(bma_LogSink **ppSink, bma_IMemAlloc *pAlloc) {
+void bma_LogSinkPtr_dtor(bma_LogSink **ppSink, bma_IMemAlloc *pAlloc) {
 	bma_assert(ppSink != NULL);
 	bma_assert(*ppSink != NULL);
 	(*ppSink)->pDtor(*ppSink, pAlloc);
@@ -230,7 +230,7 @@ static bma_Log *g_pRoot = NULL;
 static bma_IMemAlloc *g_pAlloc = NULL;
 static bma_bool_t g_stdOutIsTerminal = BMA_FALSE;
 
-BMA_DEF	void bma_Log_dtor(bma_Log *pSelf, bma_IMemAlloc *pAlloc) {
+void bma_Log_dtor(bma_Log *pSelf, bma_IMemAlloc *pAlloc) {
 	(void)pAlloc;
 	bma_LogSinkPtrVec_dtor(&pSelf->sinks, NULL);
 	bma_LogPtrVec_dtor(&pSelf->children, NULL);
@@ -242,7 +242,7 @@ BMA_DEF	void bma_Log_dtor(bma_Log *pSelf, bma_IMemAlloc *pAlloc) {
 #endif
 }
 
-BMA_DEF void bma_LogPtr_dtor(bma_Log **ppLog, bma_IMemAlloc *pAlloc) {
+void bma_LogPtr_dtor(bma_Log **ppLog, bma_IMemAlloc *pAlloc) {
 	(void)pAlloc;
 	bma_assert(ppLog != NULL);
 	bma_assert(*ppLog != NULL);
@@ -250,7 +250,7 @@ BMA_DEF void bma_LogPtr_dtor(bma_Log **ppLog, bma_IMemAlloc *pAlloc) {
 	bma_free_ext(g_pAlloc, *ppLog);
 }
 
-BMA_DEF void bma_Log_init_ext(bma_IMemAlloc *pAlloc) {
+void bma_Log_init_ext(bma_IMemAlloc *pAlloc) {
 #if BMA_WIN_THRDS
 	HANDLE hConsole;
 	DWORD mode;
@@ -261,7 +261,7 @@ BMA_DEF void bma_Log_init_ext(bma_IMemAlloc *pAlloc) {
 	bma_Rw_ctor(&g_createLock);
 	bma_Rw_lckWrt(&g_createLock);
 	g_pAlloc = pAlloc;
-	g_pRoot = bma_malloc_ext(g_pAlloc, bma_Log);
+	g_pRoot = bma_malloc_d_ext(g_pAlloc, bma_Log);
 	g_pRoot->pName = (char*)"";
 	g_pRoot->pParent = NULL;
 	bma_LogPtrVec_ctor_ext(&g_pRoot->children, g_pAlloc);
@@ -287,7 +287,7 @@ BMA_DEF void bma_Log_init_ext(bma_IMemAlloc *pAlloc) {
 	bma_Rw_unlckWrt(&g_createLock);
 }
 
-BMA_DEF void bma_Log_clnup(void) {
+void bma_Log_clnup(void) {
 	bma_assert(g_pRoot != NULL);
 	bma_Rw_lckWrt(&g_createLock);
 	bma_Log_dtor(g_pRoot, NULL);
@@ -299,11 +299,11 @@ BMA_DEF void bma_Log_clnup(void) {
 	bma_Rw_dtor(&g_createLock, NULL);
 }
 
-BMA_DEF bma_bool_t bma_Log_sameStr(const char *p0, size_t l0, const char *p1, size_t l1) {
+bma_bool_t bma_Log_sameStr(const char *p0, size_t l0, const char *p1, size_t l1) {
 	return (l0 == l1) && (memcmp(p0, p1, l0) == 0);
 }
 
-BMA_DEF bma_Log *bma_Log_getOrCreate(const char *pPath, size_t pathLen, bma_bool_t create) {
+bma_Log *bma_Log_getOrCreate(const char *pPath, size_t pathLen, bma_bool_t create) {
 	bma_bool_t end = BMA_FALSE;
 	bma_Log *pResult;
 	bma_assert(pPath != NULL);
@@ -336,7 +336,7 @@ BMA_DEF bma_Log *bma_Log_getOrCreate(const char *pPath, size_t pathLen, bma_bool
 		if (!found) {
 			bma_Log *pNew;
 			if (!create) return NULL;
-			pNew = bma_malloc_ext(g_pAlloc, bma_Log);
+			pNew = bma_malloc_d_ext(g_pAlloc, bma_Log);
 			pNew->pName = bma_strndup_ext(pPath, l, g_pAlloc);
 			pNew->pParent = pResult;
 			bma_LogPtrVec_ctor_ext(&pNew->children, g_pAlloc);
@@ -353,7 +353,7 @@ BMA_DEF bma_Log *bma_Log_getOrCreate(const char *pPath, size_t pathLen, bma_bool
 	return pResult;
 }
 
-BMA_DEF bma_Log *bma_Log_get_impl_(const char *pPath) {
+bma_Log *bma_Log_get_impl_(const char *pPath) {
 	bma_Log *pResult;
 	size_t pathLen;
 	bma_assert(pPath != NULL);
@@ -371,13 +371,13 @@ BMA_DEF bma_Log *bma_Log_get_impl_(const char *pPath) {
 	return pResult;
 }
 
-BMA_DEF bma_bool_t bma_Log_isLoggable_impl_(bma_Log *pLog, bma_LogLevel level) {
+bma_bool_t bma_Log_isLoggable_impl_(bma_Log *pLog, bma_LogLevel level) {
 	bma_atmc_t currLvl = bma_atmc_cas(&pLog->minLevel, 0, 0);
 	bma_bool_t result = (bma_bool_t)(level >= (bma_LogLevel)currLvl);
 	return result;
 }
 
-BMA_DEF const char *bma_Log_stripPath(const char *pFileName, size_t *pOutFileNameLen) {
+const char *bma_Log_stripPath(const char *pFileName, size_t *pOutFileNameLen) {
 	size_t l, n;
 	bma_assert(pFileName != NULL);
 	l = n = strlen(pFileName);
@@ -391,7 +391,7 @@ BMA_DEF const char *bma_Log_stripPath(const char *pFileName, size_t *pOutFileNam
 	return pFileName;
 }
 
-BMA_DEF void bma_Log_getFullName(bma_Log *pLog, bma_StrBldr *pDst) {
+void bma_Log_getFullName(bma_Log *pLog, bma_StrBldr *pDst) {
 	bma_assert(pLog != NULL);
 	bma_assert(pDst != NULL);
 	if (pLog->pParent != NULL) {
@@ -403,7 +403,7 @@ BMA_DEF void bma_Log_getFullName(bma_Log *pLog, bma_StrBldr *pDst) {
 	bma_StrBldr_appndStr(pDst, pLog->pName);
 }
 
-BMA_DEF void bma_Log_callSinks(bma_Log *pLog, bma_LogMsg *pMsg) {
+void bma_Log_callSinks(bma_Log *pLog, bma_LogMsg *pMsg) {
 	size_t i;
 	bma_assert(pLog != NULL);
 	bma_assert(pMsg != NULL);
@@ -416,7 +416,7 @@ BMA_DEF void bma_Log_callSinks(bma_Log *pLog, bma_LogMsg *pMsg) {
 	}
 }
 
-BMA_DEF void bma_Log_log_impl_(bma_Log *pLog, bma_LogLevel level, const char *pFile, int line, const char *pFmt, ...) {
+void bma_Log_log_impl_(bma_Log *pLog, bma_LogLevel level, const char *pFile, int line, const char *pFmt, ...) {
 	va_list ap;
 	bma_StrBldr pathBldr;
 	bma_StrBldr msgBldr;
@@ -483,7 +483,7 @@ BMA_DEF void bma_Log_log_impl_(bma_Log *pLog, bma_LogLevel level, const char *pF
 	bma_StrBldr_dtor(&pathBldr, NULL);
 }
 
-BMA_DEF void bma_Log_reclcLvl(bma_Log *pLog, bma_LogLevel lvl) {
+void bma_Log_reclcLvl(bma_Log *pLog, bma_LogLevel lvl) {
 	size_t i;
 	for (i=0; i<bma_LogSinkPtrVec_getSz(&pLog->sinks); ++i) {
 		bma_LogLevel sinkLvl;
@@ -503,7 +503,7 @@ BMA_DEF void bma_Log_reclcLvl(bma_Log *pLog, bma_LogLevel lvl) {
 	}
 }
 
-BMA_DEF void bma_Log_reclcLvls(void) {
+void bma_Log_reclcLvls(void) {
 	assert(g_pRoot != NULL);
 	/* read-lock g_createLock for safe iteration over sub-loggers and sinks */
 	bma_Rw_lckRd(&g_createLock);
@@ -516,18 +516,18 @@ typedef struct bma_LogCnslSink {
 	bma_LogLevel level;
 } bma_LogCnslSink;
 
-BMA_DEF void bma_LogCnslSink_dtor(bma_LogCnslSink *pSelf, bma_IMemAlloc *pAlloc) {
+void bma_LogCnslSink_dtor(bma_LogCnslSink *pSelf, bma_IMemAlloc *pAlloc) {
 	(void)pSelf;
 	(void)pAlloc;
 }
 
-BMA_DEF bma_LogLevel bma_LogCnslSink_getLevel(const void *pSelf_) {
+bma_LogLevel bma_LogCnslSink_getLevel(const void *pSelf_) {
 	const bma_LogCnslSink *pSelf = (const bma_LogCnslSink*)pSelf_;
 	bma_assert(pSelf != NULL);
 	return pSelf->level;
 }
 
-BMA_DEF void bma_LogCnslSink_handle(void *pSelf_, bma_LogMsg *pMsg) {
+void bma_LogCnslSink_handle(void *pSelf_, bma_LogMsg *pMsg) {
 	bma_LogCnslSink *pSelf = (bma_LogCnslSink*)pSelf_;
 	bma_assert(pSelf != NULL);
 	bma_assert(pMsg != NULL);
@@ -561,11 +561,11 @@ BMA_DEF void bma_LogCnslSink_handle(void *pSelf_, bma_LogMsg *pMsg) {
 	printf(" path %s] (%s, file %s, line %d): %s\n", pMsg->pPath, pMsg->pDateTime, pMsg->pFile, pMsg->line, pMsg->pMsg);
 }
 
-BMA_DEF void bma_Log_addCnslSink(const char* pPath, bma_LogLevel level) {
+void bma_Log_addCnslSink(const char* pPath, bma_LogLevel level) {
 	bma_LogCnslSink *pSink;
 	bma_Log *pLog = bma_Log_get(pPath);
 	bma_assert(pLog != NULL);
-	pSink = bma_malloc_ext(g_pAlloc, bma_LogCnslSink);
+	pSink = bma_malloc_d_ext(g_pAlloc, bma_LogCnslSink);
 	pSink->base.pDtor = (bma_dtor_t)&bma_LogCnslSink_dtor;
 	pSink->base.pGetMinLevel = &bma_LogCnslSink_getLevel;
 	pSink->base.pHandle = &bma_LogCnslSink_handle;

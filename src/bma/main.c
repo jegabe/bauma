@@ -26,7 +26,7 @@ typedef struct bma_BuildInfo {
 	bma_FlNmSet srcFls; /* Sources files relative to <project root>/src */
 } bma_BuildInfo;
 
-BMA_DEF void bma_BuildInfo_ctor_ext(bma_BuildInfo *pSelf, bma_IMemAlloc *pAlloc) {
+void bma_BuildInfo_ctor_ext(bma_BuildInfo *pSelf, bma_IMemAlloc *pAlloc) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pAlloc != NULL);
 	bma_FlNmSet_ctor_ext(&pSelf->srcFls, pAlloc);
@@ -34,7 +34,7 @@ BMA_DEF void bma_BuildInfo_ctor_ext(bma_BuildInfo *pSelf, bma_IMemAlloc *pAlloc)
 
 #define bma_BuildInfo_ctor(pSelf) bma_BuildInfo_ctor_ext(pSelf, bma_getDfltMemAlloc())
 
-BMA_DEF void bma_BuildInfo_dtor(bma_BuildInfo *pSelf, bma_IMemAlloc *pAlloc) {
+void bma_BuildInfo_dtor(bma_BuildInfo *pSelf, bma_IMemAlloc *pAlloc) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pAlloc != NULL);
 	bma_FlNmSet_dtor(&pSelf->srcFls, pAlloc);
@@ -107,7 +107,7 @@ static const bma_CmdLnCmdDef kMainCmd = {
 		,/* numArgs    */ 0
 };
 
-BMA_DEF void BmaCmdLnArgs_dtor(BmaCmdLnArgs *pSelf, bma_IMemAlloc *pAlloc) {
+void BmaCmdLnArgs_dtor(BmaCmdLnArgs *pSelf, bma_IMemAlloc *pAlloc) {
 	if (pSelf->pFilePath != NULL) {
 		bma_free_ext(pAlloc, (void*)pSelf->pFilePath);
 		pSelf->pFilePath = NULL;

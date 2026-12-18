@@ -65,13 +65,13 @@ typedef struct bma_Env {
 	#define BMA_ENV_VAL_SEP ":"
 #endif
 
-BMA_DEF void bma_Env_ctor(bma_Env *pEnv);
-BMA_DEF void bma_Env_dtor(bma_Env *pEnv, bma_IMemAlloc *pAlloc);
-BMA_DEF void bma_Env_rdFrmOs(bma_Env *pEnv);
-BMA_DEF void bma_Env_get(bma_Env *pEnvVars, const char *pName, bma_StrBldr *pOutValue);
-BMA_DEF void bma_Env_set(bma_Env *pEnvVars, const char *pName, const char *pValue);
+void bma_Env_ctor(bma_Env *pEnv);
+void bma_Env_dtor(bma_Env *pEnv, bma_IMemAlloc *pAlloc);
+void bma_Env_rdFrmOs(bma_Env *pEnv);
+void bma_Env_get(bma_Env *pEnvVars, const char *pName, bma_StrBldr *pOutValue);
+void bma_Env_set(bma_Env *pEnvVars, const char *pName, const char *pValue);
 /* Joins the existing value (if any) and pValue with ';'(Win)/':'(POSIX) and stores the result */
-BMA_DEF void bma_EnvVars_jn(bma_Env *pEnv, const char *pName, const char *pValue, bma_bool_t prepend);
+void bma_EnvVars_jn(bma_Env *pEnv, const char *pName, const char *pValue, bma_bool_t prepend);
 #define bma_EnvVars_prpnd(pEnv, pName, pValue) bma_EnvVars_jn(pEnv, pName, pValue, BMA_TRUE)
 #define bma_EnvVars_appnd(pEnv, pName, pValue) bma_EnvVars_jn(pEnv, pName, pValue, BMA_FALSE)
 
@@ -96,7 +96,7 @@ The function blocks until the sub process is terminated.
        after the executable had been resolved and the process is started.
 \return BMA_TRUE when the command was executed and terminated, BMA_FALSE when the command
 */
-BMA_DEF bma_bool_t bma_runCmd_ext(const char *pCmd, int *pExitCode, bma_StrBldr *pOut, bma_Env *pEnv);
+bma_bool_t bma_runCmd_ext(const char *pCmd, int *pExitCode, bma_StrBldr *pOut, bma_Env *pEnv);
 
 /*!
 \brief Simplified version without modified environment variables
@@ -150,7 +150,7 @@ BMA_DEF bma_bool_t bma_runCmd_ext(const char *pCmd, int *pExitCode, bma_StrBldr 
 
 BMA_DEF_VEC(bma_ProcArgVec, char*, NULL)
 
-BMA_DEF void bma_proc_closeExtraFds(int firstFd) {
+void bma_proc_closeExtraFds(int firstFd) {
 #if BMA_PROC_HAS_CLOSEFROM
 	closefrom(firstFd);
 #else
@@ -177,7 +177,7 @@ BMA_DEF void bma_proc_closeExtraFds(int firstFd) {
 #endif
 }
 
-BMA_DEF bma_bool_t bma_proc_moveFdAboveStdio(int *pFd) {
+bma_bool_t bma_proc_moveFdAboveStdio(int *pFd) {
 	int newFd;
 	if (*pFd >= 3) {
 		return BMA_TRUE;
@@ -191,7 +191,7 @@ BMA_DEF bma_bool_t bma_proc_moveFdAboveStdio(int *pFd) {
 	return BMA_TRUE;
 }
 
-BMA_DEF bma_bool_t bma_proc_parseCmd(
+bma_bool_t bma_proc_parseCmd(
 	const char *pCmd,
 	bma_ProcArgVec *pArgv,
 	char **ppStorage,
@@ -251,7 +251,7 @@ BMA_DEF bma_bool_t bma_proc_parseCmd(
 	return BMA_TRUE;
 }
 
-BMA_DEF void bma_proc_writeExecError(int errFd, int errorCode) {
+void bma_proc_writeExecError(int errFd, int errorCode) {
 	const char *pData = (const char*)&errorCode;
 	size_t written = 0;
 	while (written < sizeof(errorCode)) {
@@ -276,7 +276,7 @@ static const wchar_t bma_kEnvNullStr[2] = { L'\0', L'\0' };
 #define BMA_ENV_NULLSTR ((wchar_t*)&bma_kEnvNullStr[0])
 #define BMA_ENV_EXTRA_CAP 256U
 
-BMA_DEF int bma_Env_compareNames(
+int bma_Env_compareNames(
 	const wchar_t *pName1,
 	size_t name1Len,
 	const wchar_t *pName2,
@@ -294,12 +294,12 @@ BMA_DEF int bma_Env_compareNames(
 	return result - CSTR_EQUAL;
 }
 
-BMA_DEF const wchar_t *bma_Env_findNameEnd(const wchar_t *pEntry) {
+const wchar_t *bma_Env_findNameEnd(const wchar_t *pEntry) {
 	return wcschr(pEntry + ((pEntry[0] == L'=') ? 1U : 0U), L'=');
 }
 
 /* Grows pEnvBlock so that it can hold at least minCap wchar_t's */
-BMA_DEF void bma_Env_ensureCap(bma_Env *pEnv, size_t minCap) {
+void bma_Env_ensureCap(bma_Env *pEnv, size_t minCap) {
 	bma_IMemAlloc *pAlloc;
 	wchar_t *pOld, *pNew;
 	size_t realSz = 0;
@@ -328,7 +328,7 @@ static bma_bool_t bma_proc_isExecutableFile(const char *pPath) {
 	return (stat(pPath, &st) == 0) && S_ISREG(st.st_mode) && (access(pPath, X_OK) == 0);
 }
 
-BMA_DEF bma_bool_t bma_lkupExeUsngPth(const char *pExe, bma_StrBldr *pOut) {
+bma_bool_t bma_lkupExeUsngPth(const char *pExe, bma_StrBldr *pOut) {
 	const char *p, *pPath;
 	const char *pCandidate;
 	bma_StrBldr pthBldr, cwd, absPath;
@@ -404,7 +404,7 @@ out:
 
 #endif /* BMA_IS_... */
 
-BMA_DEF void bma_Env_ctor(bma_Env *pEnv) {
+void bma_Env_ctor(bma_Env *pEnv) {
 #if BMA_IS_WINDOWS
 	bma_assert(pEnv != NULL);
 	pEnv->pEnvBlock = BMA_ENV_NULLSTR;
@@ -416,7 +416,7 @@ BMA_DEF void bma_Env_ctor(bma_Env *pEnv) {
 #endif
 }
 
-BMA_DEF void bma_Env_dtor(bma_Env *pEnv, bma_IMemAlloc *pAlloc_) {
+void bma_Env_dtor(bma_Env *pEnv, bma_IMemAlloc *pAlloc_) {
 #if BMA_IS_WINDOWS
 	bma_IMemAlloc *pAlloc;
 	bma_assert(pEnv != NULL);
@@ -445,7 +445,7 @@ BMA_DEF void bma_Env_dtor(bma_Env *pEnv, bma_IMemAlloc *pAlloc_) {
 #endif
 }
 
-BMA_DEF void bma_Env_rdFrmOs(bma_Env *pEnv) {
+void bma_Env_rdFrmOs(bma_Env *pEnv) {
 #if BMA_IS_WINDOWS
 	bma_IMemAlloc *pAlloc;
 	const wchar_t *pCurr, *p;
@@ -486,7 +486,7 @@ BMA_DEF void bma_Env_rdFrmOs(bma_Env *pEnv) {
 #endif
 }
 
-BMA_DEF void bma_Env_get(bma_Env *pEnv, const char *pName, bma_StrBldr *pOutValue) {
+void bma_Env_get(bma_Env *pEnv, const char *pName, bma_StrBldr *pOutValue) {
 #if BMA_IS_WINDOWS
 	wchar_t *pWideName, *p;
 	size_t wideNameLen;
@@ -532,7 +532,7 @@ out:
 #endif
 }
 
-BMA_DEF void bma_Env_set(bma_Env *pEnv, const char *pName, const char *pValue) {
+void bma_Env_set(bma_Env *pEnv, const char *pName, const char *pValue) {
 #if BMA_IS_WINDOWS
 	wchar_t *pWideName, *p;
 	wchar_t *pWideNewVal;
@@ -646,7 +646,7 @@ out:
 }
 
 /* Joins the existing value (if any) and pValue with ';' and stores the result */
-BMA_DEF void bma_EnvVars_jn(bma_Env *pEnv, const char *pName, const char *pValue, bma_bool_t prepend) {
+void bma_EnvVars_jn(bma_Env *pEnv, const char *pName, const char *pValue, bma_bool_t prepend) {
 	bma_StrBldr joined, old;
 	bma_assert(pEnv != NULL);
 	bma_StrBldr_ctor(&old);
@@ -665,7 +665,7 @@ BMA_DEF void bma_EnvVars_jn(bma_Env *pEnv, const char *pName, const char *pValue
 	bma_StrBldr_dtor(&old, NULL);
 }
 
-BMA_DEF bma_bool_t bma_runCmd_ext(const char *pCmd, int *pExitCode, bma_StrBldr *pOut, bma_Env *pEnv) {
+bma_bool_t bma_runCmd_ext(const char *pCmd, int *pExitCode, bma_StrBldr *pOut, bma_Env *pEnv) {
 #if BMA_IS_WINDOWS
 	bma_bool_t result = BMA_FALSE;
 	SECURITY_ATTRIBUTES sa;

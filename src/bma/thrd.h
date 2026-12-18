@@ -112,7 +112,7 @@ typedef struct bma_Shrd {
 
 #define BMA_SHRD_HDR_SZ (sizeof(bma_Shrd) - sizeof(bma_max_align_t))
 
-BMA_DEF bma_Shrd *bma_Shrd_new_impl(
+bma_Shrd *bma_Shrd_new_impl(
 	size_t sz,
 	bma_dtor_t pDtor,
 	bma_IMemAlloc *pAlloc
@@ -126,7 +126,7 @@ BMA_DEF bma_Shrd *bma_Shrd_new_impl(
 	bma_Shrd_new_impl(sizeof(type), pDtor, bma_getDfltMemAlloc() BMA_DBG_OPT_PARAM(#type))
 
 #if BMA_DBG
-	BMA_DEF void *bma_Shrd_get_impl_D(bma_Shrd *pSelf, size_t typeSz, const char *pType);
+	void *bma_Shrd_get_impl_D(bma_Shrd *pSelf, size_t typeSz, const char *pType);
 	#define bma_Shrd_get(pSelf, type) \
 		((type*)bma_Shrd_get_impl_D(pSelf, sizeof(type), #type))
 #else
@@ -134,17 +134,17 @@ BMA_DEF bma_Shrd *bma_Shrd_new_impl(
 		bma_lndr_cast(type, ((char*)pSelf) + BMA_SHRD_HDR_SZ)
 #endif
 
-BMA_DEF void bma_Shrd_inc(bma_Shrd *pSelf);
-BMA_DEF void bma_Shrd_dec(bma_Shrd *pSelf);
+void bma_Shrd_inc(bma_Shrd *pSelf);
+void bma_Shrd_dec(bma_Shrd *pSelf);
 
 typedef struct bma_Wk {
 	bma_Shrd target;
 } bma_Wk;
 
-BMA_DEF bma_Wk *bma_Wk_new(bma_Shrd *pShrd);
-BMA_DEF bma_Shrd *bma_Wk_lock(bma_Wk *pSelf);
-BMA_DEF void bma_Wk_inc(bma_Wk *pSelf);
-BMA_DEF void bma_Wk_dec(bma_Wk *pSelf);
+bma_Wk *bma_Wk_new(bma_Shrd *pShrd);
+bma_Shrd *bma_Wk_lock(bma_Wk *pSelf);
+void bma_Wk_inc(bma_Wk *pSelf);
+void bma_Wk_dec(bma_Wk *pSelf);
 
 #define BMA_DEF_SHRD(name_, namewk_, datatype_, pDtor_) \
 	typedef struct name_ { \
@@ -215,41 +215,41 @@ BMA_DEF void bma_Wk_dec(bma_Wk *pSelf);
 	typedef char bma_Thrd;
 #endif
 
-BMA_DEF void bma_Mtx_ctor(bma_Mtx *pSelf);
-BMA_DEF void bma_Mtx_dtor(bma_Mtx* pSelf, bma_IMemAlloc *pAlloc);
-BMA_DEF void bma_Mtx_lck(bma_Mtx* pSelf);
-BMA_DEF void bma_Mtx_unlck(bma_Mtx* pSelf);
+void bma_Mtx_ctor(bma_Mtx *pSelf);
+void bma_Mtx_dtor(bma_Mtx* pSelf, bma_IMemAlloc *pAlloc);
+void bma_Mtx_lck(bma_Mtx* pSelf);
+void bma_Mtx_unlck(bma_Mtx* pSelf);
 
-BMA_DEF void bma_Rw_ctor(bma_Rw *pSelf);
-BMA_DEF void bma_Rw_dtor(bma_Rw *pSelf, bma_IMemAlloc *pAlloc);
-BMA_DEF void bma_Rw_lckRd(bma_Rw* pSelf);
-BMA_DEF void bma_Rw_unlckRd(bma_Rw* pSelf);
-BMA_DEF void bma_Rw_lckWrt(bma_Rw* pSelf);
-BMA_DEF void bma_Rw_unlckWrt(bma_Rw* pSelf);
+void bma_Rw_ctor(bma_Rw *pSelf);
+void bma_Rw_dtor(bma_Rw *pSelf, bma_IMemAlloc *pAlloc);
+void bma_Rw_lckRd(bma_Rw* pSelf);
+void bma_Rw_unlckRd(bma_Rw* pSelf);
+void bma_Rw_lckWrt(bma_Rw* pSelf);
+void bma_Rw_unlckWrt(bma_Rw* pSelf);
 
-BMA_DEF void bma_Cnd_ctor(bma_Cnd *pSelf);
-BMA_DEF void bma_Cnd_dtor(bma_Cnd *pSelf);
-BMA_DEF void bma_Cnd_wait(bma_Cnd *pSelf, bma_Mtx *pMtx);
+void bma_Cnd_ctor(bma_Cnd *pSelf);
+void bma_Cnd_dtor(bma_Cnd *pSelf);
+void bma_Cnd_wait(bma_Cnd *pSelf, bma_Mtx *pMtx);
 #define bma_Cnd_waitUntil(pSelf, pMtx, cond) \
 	do { \
 		while (!(cond)) { \
 			bma_Cnd_wait(pSelf, pMtx); \
 		} \
 	} while (0)
-BMA_DEF void bma_Cnd_sgnlOne(bma_Cnd *pSelf);
-BMA_DEF void bma_Cnd_sgnlAll(bma_Cnd *pSelf);
+void bma_Cnd_sgnlOne(bma_Cnd *pSelf);
+void bma_Cnd_sgnlAll(bma_Cnd *pSelf);
 
 typedef void (*bm_thrdfnc_t)(void* pUsrDta);
 
-BMA_DEF void bma_Thrd_ctor(bma_Thrd* pSelf, bm_thrdfnc_t pFunc, void *pUsrDta);
-BMA_DEF void bma_Thrd_dtor(bma_Thrd* pSelf, bma_IMemAlloc *pAlloc);
+void bma_Thrd_ctor(bma_Thrd* pSelf, bm_thrdfnc_t pFunc, void *pUsrDta);
+void bma_Thrd_dtor(bma_Thrd* pSelf, bma_IMemAlloc *pAlloc);
 
-BMA_DEF void bma_sleepMs(unsigned int ms);
+void bma_sleepMs(unsigned int ms);
 
 /*
 \brief Returns the number of available logic processing cores.
 Never returns a number smaller than 1 */
-BMA_DEF size_t bma_numCores(void);
+size_t bma_numCores(void);
 
 /*!
 \brief Function type to be executed using bma_prllel.
@@ -285,7 +285,7 @@ When no multithreading is available, this function just processes items sequenti
 \return BMA_TRUE when all pTaskFunc calls returned BMA_TRUE. BMA_FALSE when one of the function calls
        returned BMA_FALSE
 */
-BMA_DEF bma_bool_t bma_prllel(bma_Vec *pTasks, bma_prllel_task_t pTaskFunc, void *pTaskUsrData);
+bma_bool_t bma_prllel(bma_Vec *pTasks, bma_prllel_task_t pTaskFunc, void *pTaskUsrData);
 
 #ifdef __cplusplus
 	} /* extern "C" */
@@ -297,7 +297,7 @@ BMA_DEF bma_bool_t bma_prllel(bma_Vec *pTasks, bma_prllel_task_t pTaskFunc, void
 	extern "C" {
 #endif
 
-BMA_DEF bma_Shrd *bma_Shrd_new_impl(
+bma_Shrd *bma_Shrd_new_impl(
 	size_t sz,
 	bma_dtor_t pDtor,
 	bma_IMemAlloc *pAlloc
@@ -319,7 +319,7 @@ BMA_DEF bma_Shrd *bma_Shrd_new_impl(
 
 #if BMA_DBG
 
-BMA_DEF void *bma_Shrd_get_impl_D(bma_Shrd *pSelf, size_t typeSz, const char *pType) {
+void *bma_Shrd_get_impl_D(bma_Shrd *pSelf, size_t typeSz, const char *pType) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pSelf->pType != NULL);
 	bma_assert(typeSz > 0);
@@ -332,7 +332,7 @@ BMA_DEF void *bma_Shrd_get_impl_D(bma_Shrd *pSelf, size_t typeSz, const char *pT
 
 #endif
 
-BMA_DEF void bma_Shrd_inc(bma_Shrd *pSelf) {
+void bma_Shrd_inc(bma_Shrd *pSelf) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pSelf->weakRefs > 0);
 	bma_assert(pSelf->strongRefs > 0);
@@ -340,7 +340,7 @@ BMA_DEF void bma_Shrd_inc(bma_Shrd *pSelf) {
 	(void)bma_atmc_inc(&pSelf->strongRefs);
 }
 
-BMA_DEF void bma_Shrd_dec(bma_Shrd *pSelf) {
+void bma_Shrd_dec(bma_Shrd *pSelf) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pSelf->pAlloc != NULL);
 	bma_assert(pSelf->weakRefs > 0);
@@ -362,14 +362,14 @@ BMA_DEF void bma_Shrd_dec(bma_Shrd *pSelf) {
 	}
 }
 
-BMA_DEF bma_Wk *bma_Wk_new(bma_Shrd *pShrd) {
+bma_Wk *bma_Wk_new(bma_Shrd *pShrd) {
 	bma_assert(pShrd != NULL);
 	bma_Wk *pWk = bma_lndr_cast(bma_Wk, pShrd);
 	(void)bma_atmc_inc(&pWk->target.weakRefs);
 	return pWk;
 }
 
-BMA_DEF bma_Shrd *bma_Wk_lock(bma_Wk *pSelf) {
+bma_Shrd *bma_Wk_lock(bma_Wk *pSelf) {
 	bma_atmc_t newStrngRefs;
 	bma_assert(pSelf != NULL);
 	(void)bma_atmc_inc(&pSelf->target.weakRefs); /* prevent object from being freed while we are locking it */
@@ -385,13 +385,13 @@ BMA_DEF bma_Shrd *bma_Wk_lock(bma_Wk *pSelf) {
 	return &pSelf->target;
 }
 
-BMA_DEF void bma_Wk_inc(bma_Wk *pSelf) {
+void bma_Wk_inc(bma_Wk *pSelf) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pSelf->target.weakRefs > 0);
 	(void)bma_atmc_inc(&pSelf->target.weakRefs);
 }
 
-BMA_DEF void bma_Wk_dec(bma_Wk *pSelf) {
+void bma_Wk_dec(bma_Wk *pSelf) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pSelf->target.pAlloc != NULL);
 	bma_assert(pSelf->target.weakRefs > 0);
@@ -404,7 +404,7 @@ BMA_DEF void bma_Wk_dec(bma_Wk *pSelf) {
 	}
 }
 
-BMA_DEF void bma_Mtx_ctor(bma_Mtx *pSelf) {
+void bma_Mtx_ctor(bma_Mtx *pSelf) {
 	#if BMA_WIN_THRDS
 		InitializeCriticalSection(pSelf);
 	#elif BMA_POSIX_THRDS
@@ -418,7 +418,7 @@ BMA_DEF void bma_Mtx_ctor(bma_Mtx *pSelf) {
 	#endif
 }
 
-BMA_DEF void bma_Mtx_dtor(bma_Mtx* pSelf, bma_IMemAlloc *pAlloc) {
+void bma_Mtx_dtor(bma_Mtx* pSelf, bma_IMemAlloc *pAlloc) {
 	(void)pAlloc;
 	#if BMA_WIN_THRDS
 		DeleteCriticalSection(pSelf);
@@ -433,7 +433,7 @@ BMA_DEF void bma_Mtx_dtor(bma_Mtx* pSelf, bma_IMemAlloc *pAlloc) {
 	#endif
 }
 
-BMA_DEF void bma_Mtx_lck(bma_Mtx* pSelf) {
+void bma_Mtx_lck(bma_Mtx* pSelf) {
 	#if BMA_WIN_THRDS
 		EnterCriticalSection(pSelf);
 	#elif BMA_POSIX_THRDS
@@ -447,7 +447,7 @@ BMA_DEF void bma_Mtx_lck(bma_Mtx* pSelf) {
 	#endif
 }
 
-BMA_DEF void bma_Mtx_unlck(bma_Mtx* pSelf) {
+void bma_Mtx_unlck(bma_Mtx* pSelf) {
 	#if BMA_WIN_THRDS
 		LeaveCriticalSection(pSelf);
 	#elif BMA_POSIX_THRDS
@@ -461,7 +461,7 @@ BMA_DEF void bma_Mtx_unlck(bma_Mtx* pSelf) {
 	#endif
 }
 
-BMA_DEF void bma_Rw_ctor(bma_Rw *pSelf) {
+void bma_Rw_ctor(bma_Rw *pSelf) {
 	#if BMA_WIN_THRDS
 		InitializeSRWLock(pSelf);
 	#elif BMA_POSIX_THRDS
@@ -475,7 +475,7 @@ BMA_DEF void bma_Rw_ctor(bma_Rw *pSelf) {
 	#endif
 }
 
-BMA_DEF void bma_Rw_dtor(bma_Rw *pSelf, bma_IMemAlloc *pAlloc) {
+void bma_Rw_dtor(bma_Rw *pSelf, bma_IMemAlloc *pAlloc) {
 	(void)pAlloc;
 	#if BMA_WIN_THRDS
 	(void)pSelf; /* WinAPI doesn't need SRWLocks to be destroyed funny enough */
@@ -490,7 +490,7 @@ BMA_DEF void bma_Rw_dtor(bma_Rw *pSelf, bma_IMemAlloc *pAlloc) {
 	#endif
 }
 
-BMA_DEF void bma_Rw_lckRd(bma_Rw* pSelf) {
+void bma_Rw_lckRd(bma_Rw* pSelf) {
 	#if BMA_WIN_THRDS
 		AcquireSRWLockShared(pSelf);
 	#elif BMA_POSIX_THRDS
@@ -504,7 +504,7 @@ BMA_DEF void bma_Rw_lckRd(bma_Rw* pSelf) {
 	#endif
 }
 
-BMA_DEF void bma_Rw_unlckRd(bma_Rw* pSelf) {
+void bma_Rw_unlckRd(bma_Rw* pSelf) {
 	#if BMA_WIN_THRDS
 		ReleaseSRWLockShared(pSelf);
 	#elif BMA_POSIX_THRDS
@@ -518,7 +518,7 @@ BMA_DEF void bma_Rw_unlckRd(bma_Rw* pSelf) {
 	#endif
 }
 
-BMA_DEF void bma_Rw_lckWrt(bma_Rw* pSelf) {
+void bma_Rw_lckWrt(bma_Rw* pSelf) {
 	#if BMA_WIN_THRDS
 		AcquireSRWLockExclusive(pSelf);
 	#elif BMA_POSIX_THRDS
@@ -532,7 +532,7 @@ BMA_DEF void bma_Rw_lckWrt(bma_Rw* pSelf) {
 	#endif
 }
 
-BMA_DEF void bma_Rw_unlckWrt(bma_Rw* pSelf) {
+void bma_Rw_unlckWrt(bma_Rw* pSelf) {
 	#if BMA_WIN_THRDS
 		ReleaseSRWLockExclusive(pSelf);
 	#elif BMA_POSIX_THRDS
@@ -546,7 +546,7 @@ BMA_DEF void bma_Rw_unlckWrt(bma_Rw* pSelf) {
 	#endif
 }
 
-BMA_DEF void bma_Cnd_ctor(bma_Cnd *pSelf) {
+void bma_Cnd_ctor(bma_Cnd *pSelf) {
 	#if BMA_WIN_THRDS
 		InitializeConditionVariable(pSelf);
 	#elif BMA_POSIX_THRDS
@@ -560,7 +560,7 @@ BMA_DEF void bma_Cnd_ctor(bma_Cnd *pSelf) {
 	#endif
 }
 
-BMA_DEF void bma_Cnd_dtor(bma_Cnd *pSelf) {
+void bma_Cnd_dtor(bma_Cnd *pSelf) {
 	#if BMA_WIN_THRDS
 	(void)pSelf; /* WinAPI doesn't need condvars to be destroyed funny enough */
 	#elif BMA_POSIX_THRDS
@@ -574,7 +574,7 @@ BMA_DEF void bma_Cnd_dtor(bma_Cnd *pSelf) {
 	#endif
 }
 
-BMA_DEF void bma_Cnd_wait(bma_Cnd *pSelf, bma_Mtx *pMtx) {
+void bma_Cnd_wait(bma_Cnd *pSelf, bma_Mtx *pMtx) {
 	#if BMA_WIN_THRDS
 		if (!SleepConditionVariableCS(pSelf, pMtx, INFINITE)) {
 			bma_exit_err("SleepConditionVariableCS() failed");
@@ -591,7 +591,7 @@ BMA_DEF void bma_Cnd_wait(bma_Cnd *pSelf, bma_Mtx *pMtx) {
 	#endif
 }
 
-BMA_DEF void bma_Cnd_sgnlOne(bma_Cnd *pSelf) {
+void bma_Cnd_sgnlOne(bma_Cnd *pSelf) {
 	#if BMA_WIN_THRDS
 		WakeConditionVariable(pSelf);
 	#elif BMA_POSIX_THRDS
@@ -605,7 +605,7 @@ BMA_DEF void bma_Cnd_sgnlOne(bma_Cnd *pSelf) {
 	#endif
 }
 
-BMA_DEF void bma_Cnd_sgnlAll(bma_Cnd *pSelf) {
+void bma_Cnd_sgnlAll(bma_Cnd *pSelf) {
 	#if BMA_WIN_THRDS
 		WakeAllConditionVariable(pSelf);
 	#elif BMA_POSIX_THRDS
@@ -661,13 +661,13 @@ static void *bma_PosixThrdFunc(void *pParam_) {
 
 #endif
 
-BMA_DEF void bma_Thrd_ctor(bma_Thrd* pSelf, bm_thrdfnc_t pFunc, void *pUsrDta) {
+void bma_Thrd_ctor(bma_Thrd* pSelf, bm_thrdfnc_t pFunc, void *pUsrDta) {
 	#if BMA_WIN_THRDS
 		HANDLE hThread;
 		bma_WinThrdParam *pParam;
 		bma_assert(pSelf != NULL);
 		bma_assert(pFunc != NULL);
-		pParam = bma_malloc(bma_WinThrdParam);
+		pParam = bma_malloc_d(bma_WinThrdParam);
 		pParam->pFunc = pFunc;
 		pParam->pUsrDta = pUsrDta;
 		hThread = CreateThread(NULL, 0, &bma_WinThrdFunc, pParam, 0, NULL);
@@ -681,7 +681,7 @@ BMA_DEF void bma_Thrd_ctor(bma_Thrd* pSelf, bm_thrdfnc_t pFunc, void *pUsrDta) {
 		bma_PosixThrdParam *pParam;
 		bma_assert(pSelf != NULL);
 		bma_assert(pFunc != NULL);
-		pParam = bma_malloc(bma_PosixThrdParam);
+		pParam = bma_malloc_d(bma_PosixThrdParam);
 		pParam->pFunc = pFunc;
 		pParam->pUsrDta = pUsrDta;
 		if (pthread_create(&thread, NULL, &bma_PosixThrdFunc, pParam) != 0) {
@@ -696,7 +696,7 @@ BMA_DEF void bma_Thrd_ctor(bma_Thrd* pSelf, bm_thrdfnc_t pFunc, void *pUsrDta) {
 	#endif
 }
 
-BMA_DEF void bma_Thrd_dtor(bma_Thrd* pSelf, bma_IMemAlloc *pAlloc) {
+void bma_Thrd_dtor(bma_Thrd* pSelf, bma_IMemAlloc *pAlloc) {
 	#if BMA_WIN_THRDS
 		DWORD waitResult;
 		(void)pAlloc;
@@ -719,7 +719,7 @@ BMA_DEF void bma_Thrd_dtor(bma_Thrd* pSelf, bma_IMemAlloc *pAlloc) {
 	#endif
 }
 
-BMA_DEF void bma_sleepMs(unsigned int ms) {
+void bma_sleepMs(unsigned int ms) {
 	if (ms == 0) ms = 1;
 	#if BMA_WIN_THRDS
 		#if (UINT_MAX >= 0xFFFFFFFF) /* at least size of DWORD */
@@ -738,7 +738,7 @@ BMA_DEF void bma_sleepMs(unsigned int ms) {
 	#endif
 }
 
-BMA_DEF size_t bma_numCores(void) {
+size_t bma_numCores(void) {
 	#if BMA_WIN_THRDS
 		DWORD cores = GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
 		if (cores < 1) cores = 1U;
@@ -832,7 +832,7 @@ out:
 
 #endif
 
-BMA_DEF bma_bool_t bma_prllel(bma_Vec *pTasks, bma_prllel_task_t pTaskFunc, void *pTaskUsrData) {
+bma_bool_t bma_prllel(bma_Vec *pTasks, bma_prllel_task_t pTaskFunc, void *pTaskUsrData) {
 	size_t i;
 	size_t numCores;
 	size_t numThrds;

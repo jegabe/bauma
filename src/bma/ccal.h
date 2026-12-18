@@ -301,14 +301,6 @@ Example: "-9.999999999999999e+308"
 */
 #define BMA_DBL_PRNT_NUM 25u
 
-/*
-Define this before including when something else is needed,
-such as "static inline" or "declspec(dllimport)"
-*/
-#ifndef BMA_DEF
-	#define BMA_DEF
-#endif
-
 #ifdef __cplusplus
 	extern "C" {
 #endif
@@ -335,17 +327,17 @@ extern const bma_IMemAlloc bma_dfltMemAlloc;
 #define bma_getDfltMemAlloc() \
 	((bma_IMemAlloc* const)&bma_dfltMemAlloc)
 
-#define bma_malloc_ext(pAlloc, datatype) \
+#define bma_malloc_d_ext(pAlloc, datatype) \
 	((datatype*)((*(pAlloc)->pRllc)((pAlloc), NULL, sizeof(datatype), NULL)))
 
-#define bma_malloc(datatype) bma_malloc_ext(bma_getDfltMemAlloc(), datatype)
+#define bma_malloc_d(datatype) bma_malloc_d_ext(bma_getDfltMemAlloc(), datatype)
 
 #define bma_free_ext(pAlloc, p) \
 	((void)((*(pAlloc)->pRllc)(pAlloc, (p), 0, NULL)))
 
 #define bma_free(p) bma_free_ext(bma_getDfltMemAlloc(), (p))
 
-BMA_DEF void *bma_realloc_impl(bma_IMemAlloc *pAlloc, void *pOld, size_t typeSize, size_t newCnt, size_t *pOptRealNewCnt);
+void *bma_realloc_impl(bma_IMemAlloc *pAlloc, void *pOld, size_t typeSize, size_t newCnt, size_t *pOptRealNewCnt);
 
 #define bma_realloc_ext(pAlloc, type, pOld, newCnt, pRealNewCnt) \
 	(type*)bma_realloc_impl((pAlloc), (void*)(pOld), sizeof(type), (newCnt), (pRealNewCnt))
@@ -365,7 +357,7 @@ typedef bma_bool_t (*bma_eq_t)(const void *pLhs, const void *pRhs);
 typedef void (*bma_cpy_t)(void* pDst, const void *pSrc, bma_IMemAlloc *pAlloc);
 
 /*! \brief Prints error message to stderr and calls abort() to terminate the application */
-BMA_DEF void bma_exit_err(const char *msg);
+void bma_exit_err(const char *msg);
 
 /*!
 Returns the proper memory alignment for a data type of known size.
@@ -373,7 +365,7 @@ For char, this will return 1 and so on. The maximum possible value is
 the alignment of bma_memalign_t. The return value is guaranteed to
 be a power of two.
  */
-BMA_DEF size_t bma_alignof(size_t typeSz);
+size_t bma_alignof(size_t typeSz);
 
 /*!
 Does run-time structure alignment (insert gaps where needed) to fit a new data type
@@ -392,7 +384,7 @@ but the absolute offset.
 \param followingTypeSize Size of a data type that has to be put at that offset
 \return Adjusted offset which might contain gap bytes
 */
-BMA_DEF size_t bma_memgap(size_t offset, size_t followingTypeSize);
+size_t bma_memgap(size_t offset, size_t followingTypeSize);
 
 /*!
 Can be used as element destructor (e.g. for vectors) when the element
@@ -405,18 +397,18 @@ ATTENTION: This is a very simple implementation; For more complex elements that
 also need destruction besides freeing of memory, this function might not do enough.
 So this is just for memory blocks containing plain old data.
  */
-BMA_DEF void bma_memblck_dtor(void* ppMemBlock, bma_IMemAlloc *pAlloc);
+void bma_memblck_dtor(void* ppMemBlock, bma_IMemAlloc *pAlloc);
 
-BMA_DEF size_t bma_strhash(const void *ppStr);
+size_t bma_strhash(const void *ppStr);
 
-BMA_DEF bma_bool_t bma_streq(const void* ppLhs, const void *ppRhs);
+bma_bool_t bma_streq(const void* ppLhs, const void *ppRhs);
 
 /*
 \brief Allocates a copy of the passed null-terminated string and returns it
 \param p A null-terminated string
 \param alloc Memory allocator to be used
 */
-BMA_DEF char* bma_strdup_ext(const char* p, bma_IMemAlloc *pAlloc);
+char* bma_strdup_ext(const char* p, bma_IMemAlloc *pAlloc);
 
 /*!
 \brief Short-hand of bma_strdup_ext() using the default allocator
@@ -429,7 +421,7 @@ BMA_DEF char* bma_strdup_ext(const char* p, bma_IMemAlloc *pAlloc);
 \param p A null-terminated string
 \param alloc Memory allocator to be used
 */
-BMA_DEF char *bma_strndup_ext(const char* p, size_t n, bma_IMemAlloc *pAlloc);
+char *bma_strndup_ext(const char* p, size_t n, bma_IMemAlloc *pAlloc);
 
 /*
 \brief Determines how big a buffer must be to printf into it, INCLUDING the null terminator, and returns that size.
@@ -438,7 +430,7 @@ BMA_DEF char *bma_strndup_ext(const char* p, size_t n, bma_IMemAlloc *pAlloc);
 \param args A variadic argument list initialized by va_start
 \return A suitable buffer size for doing a sprintf() or snprintf()
 */
-BMA_DEF size_t bma_printfSz(const char* pFmt, va_list args);
+size_t bma_printfSz(const char* pFmt, va_list args);
 
 /*
 \brief Determines the needed buffer size for printing, allocates it using the default memory
@@ -448,7 +440,7 @@ BMA_DEF size_t bma_printfSz(const char* pFmt, va_list args);
 \param pFmt A null-terminated string describing a printf format
 \return A null-terminated string (which must be freed after use) containing the content
 */
-BMA_DEF char* bma_strPrintf_ext(bma_IMemAlloc *pAlloc, const char* pFmt, ...);
+char* bma_strPrintf_ext(bma_IMemAlloc *pAlloc, const char* pFmt, ...);
 
 /*
 \brief Same as bma_strPrintf_ext but using the default mem allocator
@@ -456,7 +448,7 @@ BMA_DEF char* bma_strPrintf_ext(bma_IMemAlloc *pAlloc, const char* pFmt, ...);
 \param pFmt A null-terminated string describing a printf format
 \return A null-terminated string (which must be freed after use) containing the content
 */
-BMA_DEF char* bma_strPrintf(const char* pFmt, ...);
+char* bma_strPrintf(const char* pFmt, ...);
 
 /*!
 \brief Short-hand of bma_strdup_ext() using the default allocator
@@ -478,7 +470,7 @@ This function returns the length of the pStr string which needs to be passed to 
 \return The length of the original string, possible modified/shortened when additional null chars were inserted
         at the end of the source string, effectively reducing its length.
 */
-BMA_DEF size_t bma_strTok(char *pStr, const char* pDelim);
+size_t bma_strTok(char *pStr, const char* pDelim);
 
 /*!
 \brief Returns the next token from a tokenized string previously processed with bma_strTok().
@@ -499,7 +491,7 @@ while ((pTok = bma_strNextTok(&pStr, &len)) != NULL) {
 \param pLen Pointer to a size_t variable that will be adjusted to the remaining string
 \return A pointer to the next token, or NULL if no more tokens are found.
 */
-BMA_DEF char *bma_strNextTok(char **ppStr, size_t* pLen);
+char *bma_strNextTok(char **ppStr, size_t* pLen);
 
 /*!
 \brief Simplistic in-place string replacement, replacing all occurence of
@@ -518,7 +510,7 @@ leads to a smaller string.
         When at compile it can be made sure that BMA_TRUE whould be returned in any case,
         the return value can be ignored.
 */
-BMA_DEF bma_bool_t bma_strRplc(char *pStr, const char *pFrom, const char *pTo);
+bma_bool_t bma_strRplc(char *pStr, const char *pFrom, const char *pTo);
 
 /*!
 \brief Complex replacement-duplication involving allocating a new string using
@@ -532,7 +524,7 @@ BMA_DEF bma_bool_t bma_strRplc(char *pStr, const char *pFrom, const char *pTo);
         of pFrom has been replaced by pTo.
         When pFrom is an empty string, this function just returns a copy of the input string
 */ 
-BMA_DEF char *bma_strRplcDup_ext(const char *pStr, const char *pFrom, const char *pTo, bma_IMemAlloc *pAlloc);
+char *bma_strRplcDup_ext(const char *pStr, const char *pFrom, const char *pTo, bma_IMemAlloc *pAlloc);
 
 /*! \brief Same but using the default memory allocator */
 #define bma_strRplcDup(pStr, pFrom, pTo) bma_strRplcDup_ext(pStr, pFrom, pTo, bma_getDfltMemAlloc())
@@ -542,14 +534,14 @@ BMA_DEF char *bma_strRplcDup_ext(const char *pStr, const char *pFrom, const char
 string by stripping that whitespace, potentially moving the string to the beginning of the buffer.
 The string is modified in place.
 */
-BMA_DEF void bma_trmWhtSpc(char *pStr);
+void bma_trmWhtSpc(char *pStr);
 
 /*!
 \brief Returns pStr if pStr is not NULL, otherwise returns an empty string.
 To be used to access string pointers that are probably NULL,
 but where a valid null terminated string is needed in any case.
 */
-BMA_DEF const char *bma_getStr(const char *pStr);
+const char *bma_getStr(const char *pStr);
 
 #if BMA_IS_WINDOWS
 
@@ -561,7 +553,7 @@ a later conversion.
 Since Windows is very UTF-16 centric and we use UTF-8 in this
 library, having such a function to quickly calculate is useful.
 */
-BMA_DEF size_t bma_utf16ToUtf8Len(const wchar_t* pUtf16);
+size_t bma_utf16ToUtf8Len(const wchar_t* pUtf16);
 
 
 /*!
@@ -571,7 +563,7 @@ Can be used to prepare for WinAPI calls which are natively UTF-16.
 \param pUtf8 A null-terminated UTF-8 string
 \return The size of the buffer needed for the UTF-16 encoded string
 */
-BMA_DEF size_t bma_utf8ToUtf16Len(const char* pUtf8);
+size_t bma_utf8ToUtf16Len(const char* pUtf8);
 
 /*!
 \brief Converts UTF-16 into UTF-8, e.g. to convert the result of WinAPI
@@ -581,7 +573,7 @@ Unpaired surrogates are replaced by U+FFFD.
 \return BMA_FALSE if the buffer is too small; then an empty string is
 written to pUtf8 (if utf8BufSize > 0).
 */
-BMA_DEF bma_bool_t bma_utf16ToUtf8(char* pUtf8, size_t utf8BufSize, const wchar_t* pUtf16);
+bma_bool_t bma_utf16ToUtf8(char* pUtf8, size_t utf8BufSize, const wchar_t* pUtf16);
 
 /*!
 \brief Converts UTF-8 into UTF-16, e.g. to prepare strings for WinAPI calls.
@@ -591,15 +583,15 @@ Each byte not being part of a well-formed UTF-8 sequence is replaced by U+FFFD.
 \return BMA_FALSE if the buffer is too small; then an empty string is
 written to pUtf16 (if utf16BufSize > 0).
 */
-BMA_DEF bma_bool_t bma_utf8ToUtf16(wchar_t* pUtf16, size_t utf16BufSize, const char* pUtf8);
+bma_bool_t bma_utf8ToUtf16(wchar_t* pUtf16, size_t utf16BufSize, const char* pUtf8);
 
 /* Convert UTF-8 to UTF-16LE and return copy on heap */
-BMA_DEF wchar_t *bma_strWdup_ext(const char *pStr, bma_IMemAlloc *pAlloc);
+wchar_t *bma_strWdup_ext(const char *pStr, bma_IMemAlloc *pAlloc);
 
 #define bma_strWdup(pStr) bma_strWdup_ext(pStr, bma_getDfltMemAlloc())
 
 /* Convert UTF-16LE to UTF-8 and return copy on heap */
-BMA_DEF char *bma_wStrDup_ext(const wchar_t *pStr, bma_IMemAlloc *pAlloc);
+char *bma_wStrDup_ext(const wchar_t *pStr, bma_IMemAlloc *pAlloc);
 
 #define bma_wStrDup(pStr) bma_wStrDup_ext(pStr, bma_getDfltMemAlloc())
 
@@ -608,7 +600,7 @@ BMA_DEF char *bma_wStrDup_ext(const wchar_t *pStr, bma_IMemAlloc *pAlloc);
 returned by the function GetEnvironmentStringsW(),
 without counting the final terminating null character
 */
-BMA_DEF size_t bma_dblNllTrmStrLen(const wchar_t *p);
+size_t bma_dblNllTrmStrLen(const wchar_t *p);
 
 
 #endif /* BMA_IS_WINDOWS */
@@ -616,17 +608,17 @@ BMA_DEF size_t bma_dblNllTrmStrLen(const wchar_t *p);
 /*!
 \brief Checks if all bytes in a field are zero.
 */
-BMA_DEF bma_bool_t bma_isAllZero(const void *pField, size_t fieldSz);
+bma_bool_t bma_isAllZero(const void *pField, size_t fieldSz);
 
-BMA_DEF void *bma_memmem(const void *pHayStack, size_t hayStackSize, const void *pNeedle, size_t needleSize);
+void *bma_memmem(const void *pHayStack, size_t hayStackSize, const void *pNeedle, size_t needleSize);
 
-BMA_DEF bma_bool_t bma_strtsWth(const char *pStr, const char* pPrefix);
-BMA_DEF bma_bool_t bma_endsWth(const char *pStr, const char* pSuffix);
+bma_bool_t bma_strtsWth(const char *pStr, const char* pPrefix);
+bma_bool_t bma_endsWth(const char *pStr, const char* pSuffix);
 
 #if BMA_IS_WINDOWS
 
-BMA_DEF bma_bool_t bma_strtsWthUtf16(const wchar_t* pStr, const wchar_t* pPrefix);
-BMA_DEF bma_bool_t bma_endsWthUtf16(const wchar_t* pStr, const wchar_t* pSuffix);
+bma_bool_t bma_strtsWthUtf16(const wchar_t* pStr, const wchar_t* pPrefix);
+bma_bool_t bma_endsWthUtf16(const wchar_t* pStr, const wchar_t* pSuffix);
 
 #endif
 
@@ -643,13 +635,13 @@ typedef struct bma_StrN {
 	size_t len;
 } bma_StrN;
 
-BMA_DEF size_t bma_StrN_hash(const bma_StrN *pSelf);
-BMA_DEF bma_bool_t bma_StrN_eq(const bma_StrN *pLhs, const bma_StrN *pRhs);
+size_t bma_StrN_hash(const bma_StrN *pSelf);
+bma_bool_t bma_StrN_eq(const bma_StrN *pLhs, const bma_StrN *pRhs);
 
 /*
   Pre-requisite for using this: member "p" is heap-allocad with same pAlloc
 */
-BMA_DEF void bma_StrN_dtor(bma_StrN *pSelf, bma_IMemAlloc *pAlloc);
+void bma_StrN_dtor(bma_StrN *pSelf, bma_IMemAlloc *pAlloc);
 
 
 typedef struct bma_Vec {
@@ -665,7 +657,7 @@ typedef struct bma_Vec {
 } bma_Vec;
 
 
-BMA_DEF void bma_Vec_ctor_impl(
+void bma_Vec_ctor_impl(
 	bma_Vec *pSelf,
 	size_t elemSize, 
 	bma_dtor_t pElemDtor,
@@ -691,11 +683,11 @@ BMA_DEF void bma_Vec_ctor_impl(
 		BMA_DBG_OPT_PARAM(#type) \
 	)
 
-BMA_DEF void bma_Vec_dtor(bma_Vec *pSelf, bma_IMemAlloc *pAlloc);
+void bma_Vec_dtor(bma_Vec *pSelf, bma_IMemAlloc *pAlloc);
 
-BMA_DEF void bma_Vec_rsrv(bma_Vec *pSelf, size_t num);
+void bma_Vec_rsrv(bma_Vec *pSelf, size_t num);
 
-BMA_DEF void bma_Vec_appnd_impl(
+void bma_Vec_appnd_impl(
 	bma_Vec *pSelf,
 	void *pElem
 	BMA_DBG_OPT_PARAM(const char* pType)
@@ -709,10 +701,10 @@ BMA_DEF void bma_Vec_appnd_impl(
 	)
 
 #if BMA_DBG
-	BMA_DEF void *bma_Vec_at_impl_D(bma_Vec *pSelf, size_t index, size_t elemSz, const char *pType);
+	void *bma_Vec_at_impl_D(bma_Vec *pSelf, size_t index, size_t elemSz, const char *pType);
 	#define bma_Vec_at(pSelf, index, type) \
 		((type*)bma_Vec_at_impl_D(pSelf, index, sizeof(type), #type))
-	BMA_DEF void *bma_Vec_getData_impl_D(bma_Vec *pSelf, const char *pType);
+	void *bma_Vec_getData_impl_D(bma_Vec *pSelf, const char *pType);
 	#define bma_Vec_getData(pSelf, type) \
 		((type*)bma_Vec_getData_impl_D(pSelf, #type))
 #else
@@ -726,16 +718,16 @@ BMA_DEF void bma_Vec_appnd_impl(
 #define bma_Vec_getCap(pSelf) ((const size_t)((pSelf)->cap))
 #define bma_Vec_getAlloc(pSelf) ((bma_IMemAlloc* const)((pSelf)->pAlloc))
 
-BMA_DEF void bma_Vec_each(bma_Vec *pSelf, bma_each_t pFunc, void *pOptUsrDta);
+void bma_Vec_each(bma_Vec *pSelf, bma_each_t pFunc, void *pOptUsrDta);
 
-BMA_DEF bma_bool_t bma_Vec_rmv_impl(bma_Vec *pSelf,
+bma_bool_t bma_Vec_rmv_impl(bma_Vec *pSelf,
                                     size_t index,
                                     void *pOptRmvdElem
                                     BMA_DBG_OPT_PARAM(const char* pType));
 #define bma_Vec_rmv(pSelf, index, pOptRmvdElem, type) \
 	bma_Vec_rmv_impl(pSelf, index, pOptRmvdElem BMA_DBG_OPT_PARAM(#type))
 
-BMA_DEF void bma_Vec_clear(bma_Vec *pSelf);
+void bma_Vec_clear(bma_Vec *pSelf);
 
 /*! \brief Declares and defines a type safe bma_Vec wrapper.
   In very old compilers not supporting inlining, this may generate a small call overhead,
@@ -835,7 +827,7 @@ typedef struct bma_HshMp {
 #endif
 } bma_HshMp;
 
-BMA_DEF void bma_HshMp_ctor_impl(
+void bma_HshMp_ctor_impl(
 	bma_HshMp *pSelf,
 	size_t keySz,
 	size_t valueSz,
@@ -876,11 +868,11 @@ BMA_DEF void bma_HshMp_ctor_impl(
 		BMA_DBG_OPT_PARAM(#valueType) \
 	)
 
-BMA_DEF void bma_HshMp_dtor(bma_HshMp *pSelf, bma_IMemAlloc *pAlloc);
+void bma_HshMp_dtor(bma_HshMp *pSelf, bma_IMemAlloc *pAlloc);
 
 #define bma_HshMp_getSz(pSelf) ((const size_t)((pSelf)->size))
 
-BMA_DEF bma_bool_t bma_HshMp_put_impl(
+bma_bool_t bma_HshMp_put_impl(
 	bma_HshMp *pSelf,
 	void *pKey,
 	void *pValue
@@ -895,7 +887,7 @@ BMA_DEF bma_bool_t bma_HshMp_put_impl(
 	                                 BMA_DBG_OPT_PARAM(#keyType) \
 	                                 BMA_DBG_OPT_PARAM(#valueType))
 
-BMA_DEF void* bma_HshMp_get_impl(
+void* bma_HshMp_get_impl(
 	bma_HshMp *pSelf,
 	const void *pKey
 	BMA_DBG_OPT_PARAM(const char* pKeyType)
@@ -908,7 +900,7 @@ BMA_DEF void* bma_HshMp_get_impl(
 	                                              BMA_DBG_OPT_PARAM(#keyType) \
 	                                              BMA_DBG_OPT_PARAM(#valueType)))
 
-BMA_DEF bma_bool_t bma_HshMp_rmv_impl(
+bma_bool_t bma_HshMp_rmv_impl(
 	bma_HshMp *pSelf,
 	const void *pKey,
 	void *pOptOutValue
@@ -924,8 +916,8 @@ BMA_DEF bma_bool_t bma_HshMp_rmv_impl(
 	                                 BMA_DBG_OPT_PARAM(#valueType))
 
 /* Visits each key in unspecified order. The callback must not modify keys or mutate the map. */
-BMA_DEF void bma_HshMp_each(bma_HshMp *pSelf, bma_each_t pFunc, void *pOptUsrDta);
-BMA_DEF void bma_HshMp_clear(bma_HshMp* pSelf);
+void bma_HshMp_each(bma_HshMp *pSelf, bma_each_t pFunc, void *pOptUsrDta);
+void bma_HshMp_clear(bma_HshMp* pSelf);
 
 #define BMA_DEF_HSHMP(name_, keyType_, valueType_, pKeyDtor_, pValueDtor_, pKeyHsh_, pKeyEq_) \
 	\
@@ -997,7 +989,7 @@ typedef struct bma_HshSt {
 #endif
 } bma_HshSt;
 
-BMA_DEF void bma_HshSt_ctor_impl(bma_HshSt *pSelf, size_t keySz,
+void bma_HshSt_ctor_impl(bma_HshSt *pSelf, size_t keySz,
 	bma_dtor_t pKeyDtor, bma_hash_t pKeyHsh, bma_eq_t pKeyEq, bma_IMemAlloc *pAlloc
 	BMA_DBG_OPT_PARAM(const char *pKeyType));
 
@@ -1009,22 +1001,22 @@ BMA_DEF void bma_HshSt_ctor_impl(bma_HshSt *pSelf, size_t keySz,
 	bma_HshSt_ctor_impl(pSelf, sizeof(keyType), pKeyDtor, pKeyHsh, pKeyEq, \
 		bma_getDfltMemAlloc() BMA_DBG_OPT_PARAM(#keyType))
 
-BMA_DEF void bma_HshSt_dtor(bma_HshSt *pSelf, bma_IMemAlloc *pAlloc);
+void bma_HshSt_dtor(bma_HshSt *pSelf, bma_IMemAlloc *pAlloc);
 #define bma_HshSt_getSz(pSelf) ((const size_t)((pSelf)->size))
-BMA_DEF bma_bool_t bma_HshSt_put_impl(bma_HshSt *pSelf, void *pKey
+bma_bool_t bma_HshSt_put_impl(bma_HshSt *pSelf, void *pKey
 	BMA_DBG_OPT_PARAM(const char *pKeyType));
 #define bma_HshSt_put(pSelf, pKey, keyType) \
 	bma_HshSt_put_impl(pSelf, pKey BMA_DBG_OPT_PARAM(#keyType))
-BMA_DEF bma_bool_t bma_HshSt_cntns_impl(bma_HshSt *pSelf, const void *pKey
+bma_bool_t bma_HshSt_cntns_impl(bma_HshSt *pSelf, const void *pKey
 	BMA_DBG_OPT_PARAM(const char *pKeyType));
 #define bma_HshSt_cntns(pSelf, pKey, keyType) \
 	bma_HshSt_cntns_impl(pSelf, pKey BMA_DBG_OPT_PARAM(#keyType))
-BMA_DEF bma_bool_t bma_HshSt_rmv_impl(bma_HshSt *pSelf, const void *pKey
+bma_bool_t bma_HshSt_rmv_impl(bma_HshSt *pSelf, const void *pKey
 	BMA_DBG_OPT_PARAM(const char *pKeyType));
 #define bma_HshSt_rmv(pSelf, pKey, keyType) \
 	bma_HshSt_rmv_impl(pSelf, pKey BMA_DBG_OPT_PARAM(#keyType))
-BMA_DEF void bma_HshSt_each(bma_HshSt *pSelf, bma_each_t pFunc, void *pOptUsrDta);
-BMA_DEF void bma_HshSt_clear(bma_HshSt *pSelf);
+void bma_HshSt_each(bma_HshSt *pSelf, bma_each_t pFunc, void *pOptUsrDta);
+void bma_HshSt_clear(bma_HshSt *pSelf);
 
 /*
 Split two distinct sets into the common keys and the keys unique to each input.
@@ -1036,7 +1028,7 @@ Moved or copied keys must be compatible with the destination's destructor and
 allocator. The copier constructs a key in uninitialized storage using the
 destination's allocator.
 */
-BMA_DEF void bma_HshSt_split_impl(bma_HshSt *pSelf, bma_HshSt *pOther, bma_HshSt *pCommon, bma_HshSt *pOnlyInSelf, bma_HshSt *pOnlyInOther, bma_cpy_t copier BMA_DBG_OPT_PARAM(const char *pType));
+void bma_HshSt_split_impl(bma_HshSt *pSelf, bma_HshSt *pOther, bma_HshSt *pCommon, bma_HshSt *pOnlyInSelf, bma_HshSt *pOnlyInOther, bma_cpy_t copier BMA_DBG_OPT_PARAM(const char *pType));
 #define bma_HshSt_split(pSelf, pOther, pCommon, pOnlyInSelf, pOnlyInOther, copier, type) \
 	bma_HshSt_split_impl(pSelf, pOther, pCommon, pOnlyInSelf, pOnlyInOther, copier BMA_DBG_OPT_PARAM(#type))
 
@@ -1096,14 +1088,14 @@ typedef struct bma_StrBldr {
 	bma_IMemAlloc *pAlloc;
 } bma_StrBldr;
 
-BMA_DEF void bma_StrBldr_ctor_ext(bma_StrBldr *pSelf, bma_IMemAlloc *pAlloc);
+void bma_StrBldr_ctor_ext(bma_StrBldr *pSelf, bma_IMemAlloc *pAlloc);
 #define bma_StrBldr_ctor(pSelf) bma_StrBldr_ctor_ext((pSelf), bma_getDfltMemAlloc())
-BMA_DEF void bma_StrBldr_dtor(bma_StrBldr *pSelf, bma_IMemAlloc *pAlloc);
+void bma_StrBldr_dtor(bma_StrBldr *pSelf, bma_IMemAlloc *pAlloc);
 #define bma_StrBldr_getStr(pSelf) ((const char* const)((pSelf)->pStr))
 #define bma_StrBldr_getAlloc(pSelf) ((bma_IMemAlloc* const)((pSelf)->pAlloc))
 
 #if BMA_DBG
-	BMA_DEF char bma_StrBldr_at_impl_D(bma_StrBldr *pSelf, size_t index);
+	char bma_StrBldr_at_impl_D(bma_StrBldr *pSelf, size_t index);
 	#define bma_StrBldr_at(pSelf, index) \
 		bma_StrBldr_at_impl_D(pSelf, index)
 #else
@@ -1112,26 +1104,26 @@ BMA_DEF void bma_StrBldr_dtor(bma_StrBldr *pSelf, bma_IMemAlloc *pAlloc);
 #endif
 
 #define bma_StrBldr_getSz(pSelf) ((const size_t)((pSelf)->size))
-BMA_DEF char *bma_StrBldr_rlse(bma_StrBldr *pSelf);
-BMA_DEF void bma_StrBldr_rsrv(bma_StrBldr *pSelf, size_t num);
-BMA_DEF void bma_StrBldr_rsz(bma_StrBldr *pSelf, size_t newSz);
-BMA_DEF void bma_StrBldr_appndPrnt(bma_StrBldr *pSelf, const char *pFmt, ...);
-BMA_DEF void bma_StrBldr_appndStr(bma_StrBldr *pSelf, const char *p);
-BMA_DEF void bma_StrBldr_appndStrN(bma_StrBldr *pSelf, const char *p, size_t len);
-BMA_DEF void bma_StrBldr_appndChr(bma_StrBldr *pSelf, int c, size_t count);
-BMA_DEF void bma_StrBldr_appndSgnd(bma_StrBldr *pSelf, bma_intmax_t i);
-BMA_DEF void bma_StrBldr_appndUnsgnd(bma_StrBldr *pSelf, bma_uintmax_t i);
-BMA_DEF void bma_StrBldr_appndDbl(bma_StrBldr *pSelf, double d);
-BMA_DEF void bma_StrBldr_appndBool(bma_StrBldr *pSelf, bma_bool_t b);
-BMA_DEF void bma_StrBldr_appndCdPntUtf8(bma_StrBldr *pSelf, unsigned long cdPnt);
+char *bma_StrBldr_rlse(bma_StrBldr *pSelf);
+void bma_StrBldr_rsrv(bma_StrBldr *pSelf, size_t num);
+void bma_StrBldr_rsz(bma_StrBldr *pSelf, size_t newSz);
+void bma_StrBldr_appndPrnt(bma_StrBldr *pSelf, const char *pFmt, ...);
+void bma_StrBldr_appndStr(bma_StrBldr *pSelf, const char *p);
+void bma_StrBldr_appndStrN(bma_StrBldr *pSelf, const char *p, size_t len);
+void bma_StrBldr_appndChr(bma_StrBldr *pSelf, int c, size_t count);
+void bma_StrBldr_appndSgnd(bma_StrBldr *pSelf, bma_intmax_t i);
+void bma_StrBldr_appndUnsgnd(bma_StrBldr *pSelf, bma_uintmax_t i);
+void bma_StrBldr_appndDbl(bma_StrBldr *pSelf, double d);
+void bma_StrBldr_appndBool(bma_StrBldr *pSelf, bma_bool_t b);
+void bma_StrBldr_appndCdPntUtf8(bma_StrBldr *pSelf, unsigned long cdPnt);
 #if BMA_IS_WINDOWS
-BMA_DEF void bma_StrBldr_appndUtf16(bma_StrBldr *pSelf, const wchar_t *p);
+void bma_StrBldr_appndUtf16(bma_StrBldr *pSelf, const wchar_t *p);
 #endif
 
-BMA_DEF void bma_StrBldr_clear(bma_StrBldr *pSelf);
-BMA_DEF bma_bool_t bma_StrBldr_strtsWth(bma_StrBldr *pSelf, const char* pStr);
-BMA_DEF bma_bool_t bma_StrBldr_endsWth(bma_StrBldr *pSelf, const char* pStr);
-BMA_DEF void bma_StrBldr_rplc(bma_StrBldr *pSelf, const char* pFrom, const char *pTo);
+void bma_StrBldr_clear(bma_StrBldr *pSelf);
+bma_bool_t bma_StrBldr_strtsWth(bma_StrBldr *pSelf, const char* pStr);
+bma_bool_t bma_StrBldr_endsWth(bma_StrBldr *pSelf, const char* pStr);
+void bma_StrBldr_rplc(bma_StrBldr *pSelf, const char* pFrom, const char *pTo);
 
 #if BMA_IS_WINDOWS
 
@@ -1142,14 +1134,14 @@ typedef struct bma_Utf16StrBldr {
 	bma_IMemAlloc *pAlloc;
 } bma_Utf16StrBldr;
 
-BMA_DEF void bma_Utf16StrBldr_ctor_ext(bma_Utf16StrBldr *pSelf, bma_IMemAlloc *pAlloc);
+void bma_Utf16StrBldr_ctor_ext(bma_Utf16StrBldr *pSelf, bma_IMemAlloc *pAlloc);
 #define bma_Utf16StrBldr_ctor(pSelf) bma_Utf16StrBldr_ctor_ext((pSelf), bma_getDfltMemAlloc())
-BMA_DEF void bma_Utf16StrBldr_dtor(bma_Utf16StrBldr *pSelf, bma_IMemAlloc *pAlloc);
+void bma_Utf16StrBldr_dtor(bma_Utf16StrBldr *pSelf, bma_IMemAlloc *pAlloc);
 #define bma_Utf16StrBldr_getUtf16Str(pSelf) ((const wchar_t* const)((pSelf)->pStr))
 #define bma_Utf16StrBldr_getAlloc(pSelf) ((bma_IMemAlloc* const)((pSelf)->pAlloc))
 
 #if BMA_DBG
-	BMA_DEF wchar_t bma_Utf16StrBldr_at_impl_D(bma_Utf16StrBldr *pSelf, size_t index);
+	wchar_t bma_Utf16StrBldr_at_impl_D(bma_Utf16StrBldr *pSelf, size_t index);
 	#define bma_Utf16StrBldr_at(pSelf, index) \
 		bma_Utf16StrBldr_at_impl_D(pSelf, index)
 #else
@@ -1158,14 +1150,14 @@ BMA_DEF void bma_Utf16StrBldr_dtor(bma_Utf16StrBldr *pSelf, bma_IMemAlloc *pAllo
 #endif
 
 #define bma_Utf16StrBldr_getSz(pSelf) ((const size_t)((pSelf)->size))
-BMA_DEF wchar_t *bma_Utf16StrBldr_rlse(bma_Utf16StrBldr *pSelf);
-BMA_DEF void bma_Utf16StrBldr_rsrv(bma_Utf16StrBldr *pSelf, size_t num);
-BMA_DEF void bma_Utf16StrBldr_rsz(bma_Utf16StrBldr *pSelf, size_t newSz);
-BMA_DEF void bma_Utf16StrBldr_appndStr(bma_Utf16StrBldr *pSelf, const char *p);
-BMA_DEF void bma_Utf16StrBldr_appndUtf16Str(bma_Utf16StrBldr *pSelf, const wchar_t *p);
-BMA_DEF void bma_Utf16StrBldr_clear(bma_Utf16StrBldr *pSelf);
-BMA_DEF bma_bool_t bma_Utf16StrBldr_strtsWthUtf16(bma_Utf16StrBldr *pSelf, const wchar_t* pStr);
-BMA_DEF bma_bool_t bma_Utf16StrBldr_endsWthUtf16(bma_Utf16StrBldr *pSelf, const wchar_t* pStr);
+wchar_t *bma_Utf16StrBldr_rlse(bma_Utf16StrBldr *pSelf);
+void bma_Utf16StrBldr_rsrv(bma_Utf16StrBldr *pSelf, size_t num);
+void bma_Utf16StrBldr_rsz(bma_Utf16StrBldr *pSelf, size_t newSz);
+void bma_Utf16StrBldr_appndStr(bma_Utf16StrBldr *pSelf, const char *p);
+void bma_Utf16StrBldr_appndUtf16Str(bma_Utf16StrBldr *pSelf, const wchar_t *p);
+void bma_Utf16StrBldr_clear(bma_Utf16StrBldr *pSelf);
+bma_bool_t bma_Utf16StrBldr_strtsWthUtf16(bma_Utf16StrBldr *pSelf, const wchar_t* pStr);
+bma_bool_t bma_Utf16StrBldr_endsWthUtf16(bma_Utf16StrBldr *pSelf, const wchar_t* pStr);
 
 #endif /* BMA_IS_WINDOWS */
 
@@ -1181,7 +1173,7 @@ typedef struct bma_StrTree {
 #endif
 } bma_StrTree;
 
-BMA_DEF void bma_StrTree_ctor_impl(
+void bma_StrTree_ctor_impl(
 	bma_StrTree *pSelf,
 	char sep,
 	size_t elemSz,
@@ -1210,9 +1202,9 @@ BMA_DEF void bma_StrTree_ctor_impl(
 		BMA_DBG_OPT_PARAM(#type) \
 	)
 
-BMA_DEF void bma_StrTree_dtor(bma_StrTree *pSelf, bma_IMemAlloc *pAlloc);
+void bma_StrTree_dtor(bma_StrTree *pSelf, bma_IMemAlloc *pAlloc);
 
-BMA_DEF void *bma_StrTree_put_impl(
+void *bma_StrTree_put_impl(
 	bma_StrTree *pSelf,
 	const char *pPath,
 	void *pValue
@@ -1225,7 +1217,7 @@ BMA_DEF void *bma_StrTree_put_impl(
 	                                          pValue \
 	                                          BMA_DBG_OPT_PARAM(#type))
 
-BMA_DEF void *bma_StrTree_get_impl(
+void *bma_StrTree_get_impl(
 	bma_StrTree *pSelf,
 	const char *pPath
 	BMA_DBG_OPT_PARAM(const char *pType)
@@ -1234,7 +1226,7 @@ BMA_DEF void *bma_StrTree_get_impl(
 #define bma_StrTree_get(pSelf, pPath, type) \
 	((type*)bma_StrTree_get_impl(pSelf, pPath BMA_DBG_OPT_PARAM(#type)))
 
-BMA_DEF bma_bool_t bma_StrTree_rmv_impl(
+bma_bool_t bma_StrTree_rmv_impl(
 	bma_StrTree *pSelf,
 	const char *pPath,
 	void *pOptOutValue
@@ -1335,7 +1327,7 @@ BMA_DEF bma_bool_t bma_StrTree_rmv_impl(
 	extern "C" {
 #endif
 
-BMA_DEF void *bma_realloc_impl(bma_IMemAlloc *pAlloc, void *pOld, size_t typeSize, size_t newCnt, size_t *pOptRealNewCnt) {
+void *bma_realloc_impl(bma_IMemAlloc *pAlloc, void *pOld, size_t typeSize, size_t newCnt, size_t *pOptRealNewCnt) {
 	size_t realSize = 0;
 	void *pNew;
 	bma_assert(pAlloc != NULL);
@@ -1351,11 +1343,11 @@ typedef struct bma_AlgnFindr_ {
 
 #define BMA_MAX_ALGNMT offsetof(bma_AlgnFindr_, a)
 
-BMA_DEF bma_bool_t bma_ispow2(size_t value) {
+bma_bool_t bma_ispow2(size_t value) {
 	return (bma_bool_t)((value > 0) && !(value & (value - 1)));
 }
 
-BMA_DEF size_t bma_alignof(size_t typeSz) {
+size_t bma_alignof(size_t typeSz) {
 	bma_assert(bma_ispow2(BMA_MAX_ALGNMT));
 	bma_assert(typeSz > 0);
 	if (typeSz < BMA_MAX_ALGNMT) {
@@ -1379,7 +1371,7 @@ BMA_DEF size_t bma_alignof(size_t typeSz) {
 	return BMA_MAX_ALGNMT;
 }
 
-BMA_DEF size_t bma_memgap(size_t offset, size_t followingTypeSize) {
+size_t bma_memgap(size_t offset, size_t followingTypeSize) {
 	/* This is a power of two: */
 	size_t alignOfFollowing = bma_alignof(followingTypeSize);
 	--alignOfFollowing; /* make bit field out of it */
@@ -1388,7 +1380,7 @@ BMA_DEF size_t bma_memgap(size_t offset, size_t followingTypeSize) {
 	return offset;
 }
 
-BMA_DEF void bma_exit_err(const char *msg) {
+void bma_exit_err(const char *msg) {
 #ifdef bma_cstm_exit_err
 	bma_cstm_exit_err(msg);
 #else
@@ -1398,7 +1390,7 @@ BMA_DEF void bma_exit_err(const char *msg) {
 #endif
 }
 
-BMA_DEF void *bma_dfltMemAllocRllc(void *pSelf,
+void *bma_dfltMemAllocRllc(void *pSelf,
                                    void *pOld,
                                    size_t newSz,
                                    size_t *pOptRealSz) {
@@ -1443,14 +1435,14 @@ const bma_IMemAlloc bma_dfltMemAlloc = {
 	 &bma_dfltMemAllocRllc
 };
 
-BMA_DEF void bma_memblck_dtor(void* ppMemBlock, bma_IMemAlloc *pAlloc) {
+void bma_memblck_dtor(void* ppMemBlock, bma_IMemAlloc *pAlloc) {
 	bma_assert(ppMemBlock != NULL);
 	bma_assert(pAlloc != NULL);
 	void* pMemBlock = *(void**)ppMemBlock;
 	bma_free_ext(pAlloc, pMemBlock);
 }
 
-BMA_DEF size_t bma_strhash(const void *ppStr) {
+size_t bma_strhash(const void *ppStr) {
 	const char* p;
 	size_t result = 5381u;
 	bma_assert(ppStr != NULL);
@@ -1463,7 +1455,7 @@ BMA_DEF size_t bma_strhash(const void *ppStr) {
 	return result;
 }
 
-BMA_DEF bma_bool_t bma_streq(const void* ppLhs, const void *ppRhs) {
+bma_bool_t bma_streq(const void* ppLhs, const void *ppRhs) {
 	const char* pLhs;
 	const char* pRhs;
 	bma_assert(ppLhs != NULL);
@@ -1473,7 +1465,7 @@ BMA_DEF bma_bool_t bma_streq(const void* ppLhs, const void *ppRhs) {
 	return (strcmp(pLhs, pRhs) == 0);
 }
 
-BMA_DEF char* bma_strdup_ext(const char* p, bma_IMemAlloc *pAlloc) {
+char* bma_strdup_ext(const char* p, bma_IMemAlloc *pAlloc) {
 	size_t l;
 	char *c;
 	bma_assert((p != NULL) && "String must not be NULL");
@@ -1484,7 +1476,7 @@ BMA_DEF char* bma_strdup_ext(const char* p, bma_IMemAlloc *pAlloc) {
 	return c;
 }
 
-BMA_DEF char* bma_strndup_ext(const char* p, size_t n, bma_IMemAlloc *pAlloc) {
+char* bma_strndup_ext(const char* p, size_t n, bma_IMemAlloc *pAlloc) {
 	char *c;
 	bma_assert((p != NULL) && "String must not be NULL");
 	bma_assert((pAlloc != NULL) && "Allocator must not be NULL");
@@ -1494,7 +1486,7 @@ BMA_DEF char* bma_strndup_ext(const char* p, size_t n, bma_IMemAlloc *pAlloc) {
 	return c;
 }
 
-BMA_DEF size_t bma_strTok(char *pStr, const char* pDelim) {
+size_t bma_strTok(char *pStr, const char* pDelim) {
 	size_t len;
 	bma_assert(pStr != NULL);
 	bma_assert(pDelim != NULL);
@@ -1510,7 +1502,7 @@ BMA_DEF size_t bma_strTok(char *pStr, const char* pDelim) {
 	return len;
 }
 
-BMA_DEF char *bma_strNextTok(char **ppStr, size_t* pLen) {
+char *bma_strNextTok(char **ppStr, size_t* pLen) {
 	char *pRet;
 	bma_assert(ppStr != NULL);
 	bma_assert(pLen != NULL);
@@ -1531,7 +1523,7 @@ BMA_DEF char *bma_strNextTok(char **ppStr, size_t* pLen) {
 	return pRet;
 }
 
-BMA_DEF bma_bool_t bma_strRplc(char *pStr, const char *pFrom, const char *pTo) {
+bma_bool_t bma_strRplc(char *pStr, const char *pFrom, const char *pTo) {
 	size_t len, fromLen, toLen, rest, offs;
 	char *pNeedle;
 	bma_assert(pStr != NULL);
@@ -1569,7 +1561,7 @@ BMA_DEF bma_bool_t bma_strRplc(char *pStr, const char *pFrom, const char *pTo) {
 	return BMA_TRUE;
 }
 
-BMA_DEF char *bma_strRplcDup_ext(const char *pStr, const char *pFrom, const char *pTo, bma_IMemAlloc *pAlloc) {
+char *bma_strRplcDup_ext(const char *pStr, const char *pFrom, const char *pTo, bma_IMemAlloc *pAlloc) {
 	size_t len, fromLen, toLen, newLen, offs, origLen;
 	const char *pNeedle, *pOrig;
 	char *pRet, *pRetOrig;
@@ -1622,7 +1614,7 @@ BMA_DEF char *bma_strRplcDup_ext(const char *pStr, const char *pFrom, const char
 	return pRetOrig;
 }
 
-BMA_DEF void bma_trmWhtSpc(char *pStr) {
+void bma_trmWhtSpc(char *pStr) {
 	size_t len, i;
 	bma_assert(pStr != NULL);
 	len = strlen(pStr);
@@ -1643,7 +1635,7 @@ BMA_DEF void bma_trmWhtSpc(char *pStr) {
 	}
 }
 
-BMA_DEF const char *bma_getStr(const char *pStr) {
+const char *bma_getStr(const char *pStr) {
 	if (pStr != NULL) {
 		return pStr;
 	}
@@ -1652,7 +1644,7 @@ BMA_DEF const char *bma_getStr(const char *pStr) {
 
 #if BMA_IS_WINDOWS
 
-BMA_DEF size_t bma_utf16ToUtf8Len(const wchar_t* pUtf16) {
+size_t bma_utf16ToUtf8Len(const wchar_t* pUtf16) {
 	size_t len = 0;
 	unsigned int c;
 	bma_assert(pUtf16 != NULL);
@@ -1684,7 +1676,7 @@ BMA_DEF size_t bma_utf16ToUtf8Len(const wchar_t* pUtf16) {
    U+FFFD and consumes exactly one byte.
    The && chains never read past the terminator, as '\0' is no
    continuation byte. */
-BMA_DEF size_t bma_utf8DecImpl(const unsigned char* p, unsigned long* pCp) {
+size_t bma_utf8DecImpl(const unsigned char* p, unsigned long* pCp) {
 	unsigned int c = p[0], lo, hi;
 	if (c < 0x80u) {
 		*pCp = c;
@@ -1718,7 +1710,7 @@ BMA_DEF size_t bma_utf8DecImpl(const unsigned char* p, unsigned long* pCp) {
 	return 1u;
 }
 
-BMA_DEF size_t bma_utf8ToUtf16Len(const char* pUtf8) {
+size_t bma_utf8ToUtf16Len(const char* pUtf8) {
 	const unsigned char* p = (const unsigned char*)pUtf8;
 	size_t len = 0;
 	unsigned long cp;
@@ -1736,7 +1728,7 @@ BMA_DEF size_t bma_utf8ToUtf16Len(const char* pUtf8) {
 	return len;
 }
 
-BMA_DEF bma_bool_t bma_utf16ToUtf8(char* pUtf8, size_t utf8BufSize, const wchar_t* pUtf16) {
+bma_bool_t bma_utf16ToUtf8(char* pUtf8, size_t utf8BufSize, const wchar_t* pUtf16) {
 	unsigned char* q = (unsigned char*)pUtf8;
 	size_t rem, n;
 	unsigned long cp;
@@ -1798,7 +1790,7 @@ BMA_DEF bma_bool_t bma_utf16ToUtf8(char* pUtf8, size_t utf8BufSize, const wchar_
 	return BMA_TRUE;
 }
 
-BMA_DEF bma_bool_t bma_utf8ToUtf16(wchar_t* pUtf16, size_t utf16BufSize, const char* pUtf8) {
+bma_bool_t bma_utf8ToUtf16(wchar_t* pUtf16, size_t utf16BufSize, const char* pUtf8) {
 	const unsigned char* p = (const unsigned char*)pUtf8;
 	wchar_t* q = pUtf16;
 	size_t rem, n;
@@ -1830,7 +1822,7 @@ BMA_DEF bma_bool_t bma_utf8ToUtf16(wchar_t* pUtf16, size_t utf16BufSize, const c
 	return BMA_TRUE;
 }
 
-BMA_DEF wchar_t *bma_strWdup_ext(const char *pStr, bma_IMemAlloc *pAlloc) {
+wchar_t *bma_strWdup_ext(const char *pStr, bma_IMemAlloc *pAlloc) {
 	size_t len;
 	wchar_t *pResult;
 	bma_bool_t ok;
@@ -1843,7 +1835,7 @@ BMA_DEF wchar_t *bma_strWdup_ext(const char *pStr, bma_IMemAlloc *pAlloc) {
 	return pResult;
 }
 
-BMA_DEF char *bma_wStrDup_ext(const wchar_t *pStr, bma_IMemAlloc *pAlloc) {
+char *bma_wStrDup_ext(const wchar_t *pStr, bma_IMemAlloc *pAlloc) {
 	size_t len;
 	int numChars;
 	char *pResult;
@@ -1857,7 +1849,7 @@ BMA_DEF char *bma_wStrDup_ext(const wchar_t *pStr, bma_IMemAlloc *pAlloc) {
 	return pResult;
 }
 
-BMA_DEF size_t bma_dblNllTrmStrLen(const wchar_t *p) {
+size_t bma_dblNllTrmStrLen(const wchar_t *p) {
 	size_t len = 0;
 	bma_assert(p != NULL);
 	for (;;) {
@@ -1869,7 +1861,7 @@ BMA_DEF size_t bma_dblNllTrmStrLen(const wchar_t *p) {
 
 #endif /* BMA_IS_WINDOWS */
 
-BMA_DEF size_t bma_printfSz(const char* pFmt, va_list args) {
+size_t bma_printfSz(const char* pFmt, va_list args) {
 #if BMA_MDRN_C
 	int result = vsnprintf(NULL, 0, pFmt, args);
 	if (result < 0) {
@@ -1901,7 +1893,7 @@ BMA_DEF size_t bma_printfSz(const char* pFmt, va_list args) {
 #endif
 }
 
-BMA_DEF char* bma_strVPrintf_ext(bma_IMemAlloc *pAlloc, const char* pFmt, va_list args) {
+char* bma_strVPrintf_ext(bma_IMemAlloc *pAlloc, const char* pFmt, va_list args) {
 	size_t bufSz;
 	char *pBuf;
 	int numPrinted;
@@ -1922,7 +1914,7 @@ BMA_DEF char* bma_strVPrintf_ext(bma_IMemAlloc *pAlloc, const char* pFmt, va_lis
 	return pBuf;
 }
 
-BMA_DEF char* bma_strPrintf_ext(bma_IMemAlloc *pAlloc, const char* pFmt, ...) {
+char* bma_strPrintf_ext(bma_IMemAlloc *pAlloc, const char* pFmt, ...) {
 	size_t bufSz;
 	va_list ap;
 	char *pBuf;
@@ -1948,7 +1940,7 @@ BMA_DEF char* bma_strPrintf_ext(bma_IMemAlloc *pAlloc, const char* pFmt, ...) {
 	return pBuf;
 }
 
-BMA_DEF char* bma_strPrintf(const char* pFmt, ...) {
+char* bma_strPrintf(const char* pFmt, ...) {
 	size_t bufSz;
 	va_list ap;
 	char *pBuf;
@@ -1975,7 +1967,7 @@ BMA_DEF char* bma_strPrintf(const char* pFmt, ...) {
 	return pBuf;
 }
 
-BMA_DEF bma_bool_t bma_isAllZero(const void *pField, size_t fieldSz) {
+bma_bool_t bma_isAllZero(const void *pField, size_t fieldSz) {
 	const unsigned char *p = (const unsigned char *)pField;
 	size_t i;
 	bma_assert(pField != NULL);
@@ -1987,7 +1979,7 @@ BMA_DEF bma_bool_t bma_isAllZero(const void *pField, size_t fieldSz) {
 	return BMA_TRUE;
 }
 
-BMA_DEF void *bma_memmem(const void *pHayStack, size_t hayStackSize, const void *pNeedle, size_t needleSize) {
+void *bma_memmem(const void *pHayStack, size_t hayStackSize, const void *pNeedle, size_t needleSize) {
 	const unsigned char *h = (const unsigned char *)pHayStack;
 	const unsigned char *n = (const unsigned char *)pNeedle;
 	const unsigned char *p = h;
@@ -2004,7 +1996,7 @@ BMA_DEF void *bma_memmem(const void *pHayStack, size_t hayStackSize, const void 
 	return NULL;
 }
 
-BMA_DEF bma_bool_t bma_strtsWth(const char *pStr, const char* pPrefix) {
+bma_bool_t bma_strtsWth(const char *pStr, const char* pPrefix) {
 	size_t strLen, prefixLen;
 	bma_assert(pStr != NULL);
 	bma_assert(pPrefix != NULL);
@@ -2016,7 +2008,7 @@ BMA_DEF bma_bool_t bma_strtsWth(const char *pStr, const char* pPrefix) {
 	return (memcmp(pStr, pPrefix, prefixLen) == 0);
 }
 
-BMA_DEF bma_bool_t bma_endsWth(const char *pStr, const char* pSuffix) {
+bma_bool_t bma_endsWth(const char *pStr, const char* pSuffix) {
 	size_t strLen, suffixLen;
 	bma_assert(pStr != NULL);
 	bma_assert(pSuffix != NULL);
@@ -2030,7 +2022,7 @@ BMA_DEF bma_bool_t bma_endsWth(const char *pStr, const char* pSuffix) {
 
 #if BMA_IS_WINDOWS
 
-BMA_DEF bma_bool_t bma_strtsWthUtf16(const wchar_t* pStr, const wchar_t* pPrefix) {
+bma_bool_t bma_strtsWthUtf16(const wchar_t* pStr, const wchar_t* pPrefix) {
 	size_t strLen, prefixLen;
 	bma_assert(pStr != NULL);
 	bma_assert(pPrefix != NULL);
@@ -2042,7 +2034,7 @@ BMA_DEF bma_bool_t bma_strtsWthUtf16(const wchar_t* pStr, const wchar_t* pPrefix
 	return (memcmp(pStr, pPrefix, prefixLen*sizeof(wchar_t)) == 0);
 }
 
-BMA_DEF bma_bool_t bma_endsWthUtf16(const wchar_t* pStr, const wchar_t* pSuffix) {
+bma_bool_t bma_endsWthUtf16(const wchar_t* pStr, const wchar_t* pSuffix) {
 	size_t strLen, suffixLen;
 	bma_assert(pStr != NULL);
 	bma_assert(pSuffix != NULL);
@@ -2057,7 +2049,7 @@ BMA_DEF bma_bool_t bma_endsWthUtf16(const wchar_t* pStr, const wchar_t* pSuffix)
 #endif
 
 
-BMA_DEF size_t bma_StrN_hash(const bma_StrN *pSelf) {
+size_t bma_StrN_hash(const bma_StrN *pSelf) {
 	size_t result = 5381u;
 	size_t i;
 	size_t len;
@@ -2073,7 +2065,7 @@ BMA_DEF size_t bma_StrN_hash(const bma_StrN *pSelf) {
 	return result;
 }
 
-BMA_DEF bma_bool_t bma_StrN_eq(const bma_StrN *pLhs, const bma_StrN *pRhs) {
+bma_bool_t bma_StrN_eq(const bma_StrN *pLhs, const bma_StrN *pRhs) {
 	bma_assert(pLhs != NULL);
 	bma_assert(pRhs != NULL);
 	return (pLhs->len == pRhs->len) && (memcmp(pLhs->p, pRhs->p, pLhs->len) == 0);
@@ -2082,13 +2074,13 @@ BMA_DEF bma_bool_t bma_StrN_eq(const bma_StrN *pLhs, const bma_StrN *pRhs) {
 /*
   Pre-requisite for using this: member "p" is heap-allocad with same pAlloc
 */
-BMA_DEF void bma_StrN_dtor(bma_StrN *pSelf, bma_IMemAlloc *pAlloc) {
+void bma_StrN_dtor(bma_StrN *pSelf, bma_IMemAlloc *pAlloc) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pAlloc != NULL);
 	bma_free_ext(pAlloc, pSelf->p);
 }
 		
-BMA_DEF void bma_Vec_ctor_impl(
+void bma_Vec_ctor_impl(
 	bma_Vec *pSelf,
 	size_t elemSize, 
 	bma_dtor_t pElemDtor,
@@ -2110,7 +2102,7 @@ BMA_DEF void bma_Vec_ctor_impl(
 #endif
 }
 
-BMA_DEF void bma_Vec_dtor(bma_Vec *pSelf, bma_IMemAlloc *pAlloc) {
+void bma_Vec_dtor(bma_Vec *pSelf, bma_IMemAlloc *pAlloc) {
 	bma_assert(pSelf != NULL);
 	(void)pAlloc; /* vec has its own */
 	bma_Vec_clear(pSelf);
@@ -2120,7 +2112,7 @@ BMA_DEF void bma_Vec_dtor(bma_Vec *pSelf, bma_IMemAlloc *pAlloc) {
 #endif
 }
 
-BMA_DEF void bma_Vec_rsrv(bma_Vec *pSelf, size_t num) {
+void bma_Vec_rsrv(bma_Vec *pSelf, size_t num) {
 	size_t newCap;
 	bma_assert(pSelf != NULL);
 	bma_assert(pSelf->pAlloc != NULL);
@@ -2139,7 +2131,7 @@ BMA_DEF void bma_Vec_rsrv(bma_Vec *pSelf, size_t num) {
 	pSelf->pData = bma_realloc_impl(pSelf->pAlloc, pSelf->pData, pSelf->elemSz, newCap, &pSelf->cap);
 }
 
-BMA_DEF void bma_Vec_appnd_impl(
+void bma_Vec_appnd_impl(
 	bma_Vec *pSelf,
 	void *pElem
 	BMA_DBG_OPT_PARAM(const char* pType)
@@ -2155,7 +2147,7 @@ BMA_DEF void bma_Vec_appnd_impl(
 
 #if BMA_DBG
 
-BMA_DEF void *bma_Vec_at_impl_D(bma_Vec *pSelf, size_t index, size_t elemSz, const char *pType) {
+void *bma_Vec_at_impl_D(bma_Vec *pSelf, size_t index, size_t elemSz, const char *pType) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pSelf->pType != NULL);
 	bma_assert(pSelf->elemSz == elemSz);
@@ -2164,7 +2156,7 @@ BMA_DEF void *bma_Vec_at_impl_D(bma_Vec *pSelf, size_t index, size_t elemSz, con
 	return ((char*)pSelf->pData) + (index * elemSz);
 }
 
-BMA_DEF void *bma_Vec_getData_impl_D(bma_Vec *pSelf, const char *pType) {
+void *bma_Vec_getData_impl_D(bma_Vec *pSelf, const char *pType) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pSelf->pType != NULL);
 	bma_assert(strcmp(pType, pSelf->pType) == 0);
@@ -2173,7 +2165,7 @@ BMA_DEF void *bma_Vec_getData_impl_D(bma_Vec *pSelf, const char *pType) {
 
 #endif
 
-BMA_DEF void bma_Vec_each(bma_Vec *pSelf, bma_each_t pFunc, void *pOptUsrDta) {
+void bma_Vec_each(bma_Vec *pSelf, bma_each_t pFunc, void *pOptUsrDta) {
 	size_t i;
 	char *p;
 	bma_assert(pSelf != NULL);
@@ -2185,7 +2177,7 @@ BMA_DEF void bma_Vec_each(bma_Vec *pSelf, bma_each_t pFunc, void *pOptUsrDta) {
 	}
 }
 
-BMA_DEF bma_bool_t bma_Vec_rmv_impl(bma_Vec *pSelf,
+bma_bool_t bma_Vec_rmv_impl(bma_Vec *pSelf,
                                     size_t index,
                                     void *pOptRmvdElem
                                     BMA_DBG_OPT_PARAM(const char* pType)) {
@@ -2211,7 +2203,7 @@ BMA_DEF bma_bool_t bma_Vec_rmv_impl(bma_Vec *pSelf,
 	return BMA_TRUE;
 }
 
-BMA_DEF void bma_Vec_clear(bma_Vec *pSelf) {
+void bma_Vec_clear(bma_Vec *pSelf) {
 	bma_assert(pSelf != NULL);
 	if (pSelf->pElemDtor) {
 		char *p = ((char*)pSelf->pData) + (pSelf->size * pSelf->elemSz);
@@ -2238,7 +2230,7 @@ typedef union bma_HshMpBcktHrdSz_ {
 
 #define BMA_HSHMP_BCKT_HDR_SZ sizeof(bma_HshMpBcktHrdSz_)
 
-BMA_DEF void bma_HshMp_ctor_impl(
+void bma_HshMp_ctor_impl(
 	bma_HshMp *pSelf,
 	size_t keySz,
 	size_t valueSz,
@@ -2276,7 +2268,7 @@ BMA_DEF void bma_HshMp_ctor_impl(
 #endif
 }
 
-BMA_DEF void bma_HshMp_dtor(bma_HshMp *pSelf, bma_IMemAlloc *pAlloc) {
+void bma_HshMp_dtor(bma_HshMp *pSelf, bma_IMemAlloc *pAlloc) {
 	size_t i;
 	bma_assert(pSelf != NULL);
 	(void)pAlloc; /* map has its own */
@@ -2293,7 +2285,7 @@ BMA_DEF void bma_HshMp_dtor(bma_HshMp *pSelf, bma_IMemAlloc *pAlloc) {
 #endif
 }
 
-BMA_DEF void bma_HshMp_each(bma_HshMp *pSelf, bma_each_t pFunc, void *pOptUsrDta) {
+void bma_HshMp_each(bma_HshMp *pSelf, bma_each_t pFunc, void *pOptUsrDta) {
 	size_t i;
 	bma_assert(pSelf != NULL);
 	bma_assert(pFunc != NULL);
@@ -2310,7 +2302,7 @@ BMA_DEF void bma_HshMp_each(bma_HshMp *pSelf, bma_each_t pFunc, void *pOptUsrDta
 	}
 }
 
-BMA_DEF void bma_HshMp_clear(bma_HshMp* pSelf) {
+void bma_HshMp_clear(bma_HshMp* pSelf) {
 	size_t i;
 	bma_assert(pSelf != NULL);
 	for(i=0; i<pSelf->numBckts; ++i) {
@@ -2338,7 +2330,7 @@ BMA_DEF void bma_HshMp_clear(bma_HshMp* pSelf) {
 
 #define BMA_HSHMP_BCKT_CNT 8u
 
-BMA_DEF void bma_HshMp_reserve(bma_HshMp *pSelf, size_t num) {
+void bma_HshMp_reserve(bma_HshMp *pSelf, size_t num) {
 	size_t newNumOfBuckets;
 	size_t realSize;
 	size_t i;
@@ -2388,7 +2380,7 @@ BMA_DEF void bma_HshMp_reserve(bma_HshMp *pSelf, size_t num) {
 	pSelf->numBckts = newNumOfBuckets;
 }
 
-BMA_DEF bma_bool_t bma_HshMp_put_impl(
+bma_bool_t bma_HshMp_put_impl(
 	bma_HshMp *pSelf,
 	void *pKey,
 	void *pValue
@@ -2453,7 +2445,7 @@ BMA_DEF bma_bool_t bma_HshMp_put_impl(
 	return BMA_TRUE;
 }
 		
-BMA_DEF void* bma_HshMp_get_impl(
+void* bma_HshMp_get_impl(
 	bma_HshMp *pSelf,
 	const void *pKey
 	BMA_DBG_OPT_PARAM(const char* pKeyType)
@@ -2484,7 +2476,7 @@ BMA_DEF void* bma_HshMp_get_impl(
 	return NULL;
 }
 
-BMA_DEF bma_bool_t bma_HshMp_rmv_impl(
+bma_bool_t bma_HshMp_rmv_impl(
 	                        bma_HshMp *pSelf,
 	                        const void *pKey,
 	                        void *pOptOutValue
@@ -2541,7 +2533,7 @@ typedef union bma_HshStBcktHdrSz_ {
 #define BMA_HSHST_BCKT_HDR_SZ sizeof(bma_HshStBcktHdrSz_)
 #define BMA_HSHST_BCKT_CNT 8u
 
-BMA_DEF void bma_HshSt_ctor_impl(bma_HshSt *pSelf, size_t keySz,
+void bma_HshSt_ctor_impl(bma_HshSt *pSelf, size_t keySz,
 	bma_dtor_t pKeyDtor, bma_hash_t pKeyHsh, bma_eq_t pKeyEq, bma_IMemAlloc *pAlloc
 	BMA_DBG_OPT_PARAM(const char *pKeyType)) {
 	bma_assert(pSelf != NULL);
@@ -2564,7 +2556,7 @@ BMA_DEF void bma_HshSt_ctor_impl(bma_HshSt *pSelf, size_t keySz,
 #endif
 }
 
-BMA_DEF void bma_HshSt_each(bma_HshSt *pSelf, bma_each_t pFunc, void *pOptUsrDta) {
+void bma_HshSt_each(bma_HshSt *pSelf, bma_each_t pFunc, void *pOptUsrDta) {
 	size_t i;
 	bma_assert(pSelf != NULL);
 	bma_assert(pFunc != NULL);
@@ -2581,7 +2573,7 @@ BMA_DEF void bma_HshSt_each(bma_HshSt *pSelf, bma_each_t pFunc, void *pOptUsrDta
 	}
 }
 
-BMA_DEF void bma_HshSt_clear(bma_HshSt *pSelf) {
+void bma_HshSt_clear(bma_HshSt *pSelf) {
 	size_t i;
 	bma_assert(pSelf != NULL);
 	for (i = 0; i < pSelf->numBckts; ++i) {
@@ -2600,7 +2592,7 @@ BMA_DEF void bma_HshSt_clear(bma_HshSt *pSelf) {
 	pSelf->size = 0;
 }
 
-BMA_DEF void bma_HshSt_dtor(bma_HshSt *pSelf, bma_IMemAlloc *pAlloc) {
+void bma_HshSt_dtor(bma_HshSt *pSelf, bma_IMemAlloc *pAlloc) {
 	size_t i;
 	bma_assert(pSelf != NULL);
 	(void)pAlloc;
@@ -2657,7 +2649,7 @@ static void bma_HshSt_reserve_(bma_HshSt *pSelf, size_t num) {
 	pSelf->numBckts = newNumOfBuckets;
 }
 
-BMA_DEF bma_bool_t bma_HshSt_put_impl(bma_HshSt *pSelf, void *pKey
+bma_bool_t bma_HshSt_put_impl(bma_HshSt *pSelf, void *pKey
 	BMA_DBG_OPT_PARAM(const char *pKeyType)) {
 	size_t hashCode, bucketIdx, i, realSize;
 	bma_HshStBcktHdr_ *pBucket;
@@ -2702,7 +2694,7 @@ BMA_DEF bma_bool_t bma_HshSt_put_impl(bma_HshSt *pSelf, void *pKey
 	return BMA_TRUE;
 }
 
-BMA_DEF bma_bool_t bma_HshSt_cntns_impl(bma_HshSt *pSelf, const void *pKey
+bma_bool_t bma_HshSt_cntns_impl(bma_HshSt *pSelf, const void *pKey
 	BMA_DBG_OPT_PARAM(const char *pKeyType)) {
 	size_t hashCode, i;
 	bma_HshStBcktHdr_ *pBucket;
@@ -2725,7 +2717,7 @@ BMA_DEF bma_bool_t bma_HshSt_cntns_impl(bma_HshSt *pSelf, const void *pKey
 	return BMA_FALSE;
 }
 
-BMA_DEF bma_bool_t bma_HshSt_rmv_impl(bma_HshSt *pSelf, const void *pKey
+bma_bool_t bma_HshSt_rmv_impl(bma_HshSt *pSelf, const void *pKey
 	BMA_DBG_OPT_PARAM(const char *pKeyType)) {
 	size_t hashCode, i;
 	bma_HshStBcktHdr_ *pBucket;
@@ -2754,7 +2746,7 @@ BMA_DEF bma_bool_t bma_HshSt_rmv_impl(bma_HshSt *pSelf, const void *pKey
 	return BMA_FALSE;
 }
 
-BMA_DEF void bma_HshSt_splitKey_(bma_HshSt *pSrc, bma_HshSt *pDst, void *pKey,
+void bma_HshSt_splitKey_(bma_HshSt *pSrc, bma_HshSt *pDst, void *pKey,
 	bma_cpy_t copier, void *pCopy BMA_DBG_OPT_PARAM(const char *pType)) {
 	if (pDst != NULL) {
 		if (copier != NULL) {
@@ -2768,7 +2760,7 @@ BMA_DEF void bma_HshSt_splitKey_(bma_HshSt *pSrc, bma_HshSt *pDst, void *pKey,
 	}
 }
 
-BMA_DEF void bma_HshSt_split_impl(bma_HshSt *pSelf, bma_HshSt *pOther,
+void bma_HshSt_split_impl(bma_HshSt *pSelf, bma_HshSt *pOther,
 	bma_HshSt *pCommon, bma_HshSt *pOnlyInSelf, bma_HshSt *pOnlyInOther,
 	bma_cpy_t copier BMA_DBG_OPT_PARAM(const char *pType)) {
 	bma_HshSt *sets[5];
@@ -2850,7 +2842,7 @@ BMA_DEF void bma_HshSt_split_impl(bma_HshSt *pSelf, bma_HshSt *pOther,
 static const char BMA_NULLSTR_[1] = {'\0'};
 #define BMA_NULLSTR ((char*)BMA_NULLSTR_)
 
-BMA_DEF void bma_StrBldr_ctor_ext(bma_StrBldr *pSelf, bma_IMemAlloc *pAlloc) {
+void bma_StrBldr_ctor_ext(bma_StrBldr *pSelf, bma_IMemAlloc *pAlloc) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pAlloc != NULL);
 	pSelf->pStr = BMA_NULLSTR;
@@ -2859,7 +2851,7 @@ BMA_DEF void bma_StrBldr_ctor_ext(bma_StrBldr *pSelf, bma_IMemAlloc *pAlloc) {
 	pSelf->pAlloc = pAlloc;
 }
 
-BMA_DEF void bma_StrBldr_dtor(bma_StrBldr *pSelf, bma_IMemAlloc *pAlloc) {
+void bma_StrBldr_dtor(bma_StrBldr *pSelf, bma_IMemAlloc *pAlloc) {
 	bma_assert(pSelf != NULL);
 	(void)pAlloc; /* strbldr has its own */
 	bma_assert(pSelf->pAlloc != NULL);
@@ -2873,7 +2865,7 @@ BMA_DEF void bma_StrBldr_dtor(bma_StrBldr *pSelf, bma_IMemAlloc *pAlloc) {
 
 #if BMA_DBG
 
-BMA_DEF char bma_StrBldr_at_impl_D(bma_StrBldr *pSelf, size_t index) {
+char bma_StrBldr_at_impl_D(bma_StrBldr *pSelf, size_t index) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pSelf->pStr != NULL);
 	bma_assert(index < pSelf->size);
@@ -2882,7 +2874,7 @@ BMA_DEF char bma_StrBldr_at_impl_D(bma_StrBldr *pSelf, size_t index) {
 
 #endif
 
-BMA_DEF char *bma_StrBldr_rlse(bma_StrBldr *pSelf) {
+char *bma_StrBldr_rlse(bma_StrBldr *pSelf) {
 	char *p;
 	bma_assert(pSelf != NULL);
 	bma_assert(pSelf->pStr != NULL);
@@ -2902,7 +2894,7 @@ BMA_DEF char *bma_StrBldr_rlse(bma_StrBldr *pSelf) {
 	return p;
 }
 
-BMA_DEF void bma_StrBldr_rsrv(bma_StrBldr *pSelf, size_t num) {
+void bma_StrBldr_rsrv(bma_StrBldr *pSelf, size_t num) {
 	size_t newCap;
 	size_t realNewCap;
 	bma_assert(pSelf != NULL);
@@ -2930,7 +2922,7 @@ BMA_DEF void bma_StrBldr_rsrv(bma_StrBldr *pSelf, size_t num) {
 	pSelf->cap = realNewCap - 1u;
 }
 
-BMA_DEF void bma_StrBldr_rsz(bma_StrBldr *pSelf, size_t newSz) {
+void bma_StrBldr_rsz(bma_StrBldr *pSelf, size_t newSz) {
 	size_t realNewCap;
 	bma_assert(pSelf != NULL);
 	bma_assert(pSelf->pAlloc != NULL);
@@ -2959,7 +2951,7 @@ BMA_DEF void bma_StrBldr_rsz(bma_StrBldr *pSelf, size_t newSz) {
 	pSelf->cap = realNewCap - 1u;
 }
 
-BMA_DEF void bma_StrBldr_appndPrnt(bma_StrBldr *pSelf, const char *pFmt, ...) {
+void bma_StrBldr_appndPrnt(bma_StrBldr *pSelf, const char *pFmt, ...) {
 	va_list ap;
 	size_t num;
 	int numPrinted;
@@ -2986,7 +2978,7 @@ BMA_DEF void bma_StrBldr_appndPrnt(bma_StrBldr *pSelf, const char *pFmt, ...) {
 	pSelf->size += (size_t)numPrinted;
 }
 
-BMA_DEF void bma_StrBldr_appndStr(bma_StrBldr *pSelf, const char *p) {
+void bma_StrBldr_appndStr(bma_StrBldr *pSelf, const char *p) {
 	size_t l;
 	bma_assert(pSelf != NULL);
 	bma_assert(p != NULL);
@@ -2997,7 +2989,7 @@ BMA_DEF void bma_StrBldr_appndStr(bma_StrBldr *pSelf, const char *p) {
 	pSelf->size += l;
 }
 
-BMA_DEF void bma_StrBldr_appndStrN(bma_StrBldr *pSelf, const char *p, size_t len) {
+void bma_StrBldr_appndStrN(bma_StrBldr *pSelf, const char *p, size_t len) {
 	bma_assert(pSelf != NULL);
 	bma_assert(p != NULL);
 	if (len == 0) return;
@@ -3007,7 +2999,7 @@ BMA_DEF void bma_StrBldr_appndStrN(bma_StrBldr *pSelf, const char *p, size_t len
 	pSelf->pStr[pSelf->size] = '\0';
 }
 
-BMA_DEF void bma_StrBldr_appndChr(bma_StrBldr *pSelf, int c, size_t count) {
+void bma_StrBldr_appndChr(bma_StrBldr *pSelf, int c, size_t count) {
 	size_t i;
 	char* p;
 	bma_assert(pSelf != NULL);
@@ -3021,19 +3013,19 @@ BMA_DEF void bma_StrBldr_appndChr(bma_StrBldr *pSelf, int c, size_t count) {
 	pSelf->pStr[pSelf->size] = '\0';
 }
 
-BMA_DEF void bma_StrBldr_appndSgnd(bma_StrBldr *pSelf, bma_intmax_t i) {
+void bma_StrBldr_appndSgnd(bma_StrBldr *pSelf, bma_intmax_t i) {
 	bma_StrBldr_appndPrnt(pSelf, "%" BMA_INTMAX_PRFX "d", i);
 }
 
-BMA_DEF void bma_StrBldr_appndUnsgnd(bma_StrBldr *pSelf, bma_uintmax_t i) {
+void bma_StrBldr_appndUnsgnd(bma_StrBldr *pSelf, bma_uintmax_t i) {
 	bma_StrBldr_appndPrnt(pSelf, "%" BMA_INTMAX_PRFX "u", i);
 }
 
-BMA_DEF void bma_StrBldr_appndDbl(bma_StrBldr *pSelf, double d) {
+void bma_StrBldr_appndDbl(bma_StrBldr *pSelf, double d) {
 	bma_StrBldr_appndPrnt(pSelf, "%." BMA_DBL_DEC_PRECSN_STR "g" , d);
 }
 
-BMA_DEF void bma_StrBldr_appndBool(bma_StrBldr *pSelf, bma_bool_t b) {
+void bma_StrBldr_appndBool(bma_StrBldr *pSelf, bma_bool_t b) {
 	if (b) {
 		bma_StrBldr_appndStrN(pSelf, "true", 4u);
 	}
@@ -3042,7 +3034,7 @@ BMA_DEF void bma_StrBldr_appndBool(bma_StrBldr *pSelf, bma_bool_t b) {
 	}
 }
 
-BMA_DEF void bma_StrBldr_appndCdPntUtf8(bma_StrBldr *pSelf, unsigned long cdPnt) {
+void bma_StrBldr_appndCdPntUtf8(bma_StrBldr *pSelf, unsigned long cdPnt) {
 	unsigned char c[4];
 	size_t l;
 	bma_assert(cdPnt <= 0x10FFFF);
@@ -3076,7 +3068,7 @@ BMA_DEF void bma_StrBldr_appndCdPntUtf8(bma_StrBldr *pSelf, unsigned long cdPnt)
 
 #if BMA_IS_WINDOWS
 
-BMA_DEF void bma_StrBldr_appndUtf16(bma_StrBldr *pSelf, const wchar_t *p) {
+void bma_StrBldr_appndUtf16(bma_StrBldr *pSelf, const wchar_t *p) {
 	size_t len;
 	bma_bool_t rslt;
 	bma_assert(pSelf != NULL);
@@ -3095,7 +3087,7 @@ BMA_DEF void bma_StrBldr_appndUtf16(bma_StrBldr *pSelf, const wchar_t *p) {
 #endif /* BMA_IS_WINDOWS */
 
 
-BMA_DEF void bma_StrBldr_clear(bma_StrBldr *pSelf) {
+void bma_StrBldr_clear(bma_StrBldr *pSelf) {
 	bma_assert(pSelf != NULL);
 	if (pSelf->cap > 0) {
 		pSelf->pStr[0] = '\0';
@@ -3103,7 +3095,7 @@ BMA_DEF void bma_StrBldr_clear(bma_StrBldr *pSelf) {
 	}
 }
 
-BMA_DEF bma_bool_t bma_StrBldr_strtsWth(bma_StrBldr *pSelf, const char* pStr) {
+bma_bool_t bma_StrBldr_strtsWth(bma_StrBldr *pSelf, const char* pStr) {
 	size_t l;
 	bma_assert(pSelf != NULL);
 	bma_assert(pStr != NULL);
@@ -3112,7 +3104,7 @@ BMA_DEF bma_bool_t bma_StrBldr_strtsWth(bma_StrBldr *pSelf, const char* pStr) {
 	return (memcmp(pSelf->pStr, pStr, l) == 0);
 }
 
-BMA_DEF bma_bool_t bma_StrBldr_endsWth(bma_StrBldr *pSelf, const char* pStr) {
+bma_bool_t bma_StrBldr_endsWth(bma_StrBldr *pSelf, const char* pStr) {
 	size_t l;
 	bma_assert(pSelf != NULL);
 	bma_assert(pStr != NULL);
@@ -3121,7 +3113,7 @@ BMA_DEF bma_bool_t bma_StrBldr_endsWth(bma_StrBldr *pSelf, const char* pStr) {
 	return (memcmp(pSelf->pStr + pSelf->size - l, pStr, l) == 0);
 }
 
-BMA_DEF void bma_StrBldr_rplc(bma_StrBldr *pSelf, const char* pFrom, const char *pTo) {
+void bma_StrBldr_rplc(bma_StrBldr *pSelf, const char* pFrom, const char *pTo) {
 	size_t fromLen, toLen, offs, rest, cnt, newSz, realNewCap;
 	const char *pSrc, *pNeedle;
 	char *pDst, *pNew;
@@ -3192,7 +3184,7 @@ BMA_DEF void bma_StrBldr_rplc(bma_StrBldr *pSelf, const char* pFrom, const char 
 static const wchar_t BMA_NULLWSTR_[1] = {L'\0'};
 #define BMA_NULLWSTR ((wchar_t*)BMA_NULLWSTR_)
 
-BMA_DEF void bma_Utf16StrBldr_ctor_ext(bma_Utf16StrBldr *pSelf, bma_IMemAlloc *pAlloc) {
+void bma_Utf16StrBldr_ctor_ext(bma_Utf16StrBldr *pSelf, bma_IMemAlloc *pAlloc) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pAlloc != NULL);
 	pSelf->pStr = BMA_NULLWSTR;
@@ -3201,7 +3193,7 @@ BMA_DEF void bma_Utf16StrBldr_ctor_ext(bma_Utf16StrBldr *pSelf, bma_IMemAlloc *p
 	pSelf->pAlloc = pAlloc;
 }
 
-BMA_DEF void bma_Utf16StrBldr_dtor(bma_Utf16StrBldr *pSelf, bma_IMemAlloc *pAlloc) {
+void bma_Utf16StrBldr_dtor(bma_Utf16StrBldr *pSelf, bma_IMemAlloc *pAlloc) {
 	bma_assert(pSelf != NULL);
 	(void)pAlloc; /* strbldr has its own */
 	bma_assert(pSelf->pAlloc != NULL);
@@ -3215,7 +3207,7 @@ BMA_DEF void bma_Utf16StrBldr_dtor(bma_Utf16StrBldr *pSelf, bma_IMemAlloc *pAllo
 
 #if BMA_DBG
 
-BMA_DEF wchar_t bma_Utf16StrBldr_at_impl_D(bma_Utf16StrBldr *pSelf, size_t index) {
+wchar_t bma_Utf16StrBldr_at_impl_D(bma_Utf16StrBldr *pSelf, size_t index) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pSelf->pStr != NULL);
 	bma_assert(index < pSelf->size);
@@ -3224,7 +3216,7 @@ BMA_DEF wchar_t bma_Utf16StrBldr_at_impl_D(bma_Utf16StrBldr *pSelf, size_t index
 
 #endif
 
-BMA_DEF wchar_t *bma_Utf16StrBldr_rlse(bma_Utf16StrBldr *pSelf) {
+wchar_t *bma_Utf16StrBldr_rlse(bma_Utf16StrBldr *pSelf) {
 	wchar_t *p;
 	bma_assert(pSelf != NULL);
 	bma_assert(pSelf->pStr != NULL);
@@ -3245,7 +3237,7 @@ BMA_DEF wchar_t *bma_Utf16StrBldr_rlse(bma_Utf16StrBldr *pSelf) {
 }
 
 /* Sizes passed to and returned by the allocator are in bytes, capacities in wchar_t */
-BMA_DEF void bma_Utf16StrBldr_rsrv(bma_Utf16StrBldr *pSelf, size_t num) {
+void bma_Utf16StrBldr_rsrv(bma_Utf16StrBldr *pSelf, size_t num) {
 	size_t newCap;
 	size_t realNewSz;
 	bma_assert(pSelf != NULL);
@@ -3267,7 +3259,7 @@ BMA_DEF void bma_Utf16StrBldr_rsrv(bma_Utf16StrBldr *pSelf, size_t num) {
 	pSelf->cap = (realNewSz / sizeof(wchar_t)) - 1u;
 }
 
-BMA_DEF void bma_Utf16StrBldr_rsz(bma_Utf16StrBldr *pSelf, size_t newSz) {
+void bma_Utf16StrBldr_rsz(bma_Utf16StrBldr *pSelf, size_t newSz) {
 	size_t realNewSz;
 	bma_assert(pSelf != NULL);
 	bma_assert(pSelf->pAlloc != NULL);
@@ -3296,7 +3288,7 @@ BMA_DEF void bma_Utf16StrBldr_rsz(bma_Utf16StrBldr *pSelf, size_t newSz) {
 	pSelf->cap = (realNewSz / sizeof(wchar_t)) - 1u;
 }
 
-BMA_DEF void bma_Utf16StrBldr_appndStr(bma_Utf16StrBldr *pSelf, const char *p) {
+void bma_Utf16StrBldr_appndStr(bma_Utf16StrBldr *pSelf, const char *p) {
 	size_t len;
 	bma_bool_t rslt;
 	bma_assert(pSelf != NULL);
@@ -3310,7 +3302,7 @@ BMA_DEF void bma_Utf16StrBldr_appndStr(bma_Utf16StrBldr *pSelf, const char *p) {
 	pSelf->size += len;
 }
 
-BMA_DEF void bma_Utf16StrBldr_appndUtf16Str(bma_Utf16StrBldr *pSelf, const wchar_t *p) {
+void bma_Utf16StrBldr_appndUtf16Str(bma_Utf16StrBldr *pSelf, const wchar_t *p) {
 	size_t l;
 	bma_assert(pSelf != NULL);
 	bma_assert(p != NULL);
@@ -3321,7 +3313,7 @@ BMA_DEF void bma_Utf16StrBldr_appndUtf16Str(bma_Utf16StrBldr *pSelf, const wchar
 	pSelf->size += l;
 }
 
-BMA_DEF void bma_Utf16StrBldr_clear(bma_Utf16StrBldr *pSelf) {
+void bma_Utf16StrBldr_clear(bma_Utf16StrBldr *pSelf) {
 	bma_assert(pSelf != NULL);
 	if (pSelf->cap > 0) {
 		pSelf->pStr[0] = L'\0';
@@ -3329,7 +3321,7 @@ BMA_DEF void bma_Utf16StrBldr_clear(bma_Utf16StrBldr *pSelf) {
 	}
 }
 
-BMA_DEF bma_bool_t bma_Utf16StrBldr_strtsWthUtf16(bma_Utf16StrBldr *pSelf, const wchar_t* pStr) {
+bma_bool_t bma_Utf16StrBldr_strtsWthUtf16(bma_Utf16StrBldr *pSelf, const wchar_t* pStr) {
 	size_t l;
 	bma_assert(pSelf != NULL);
 	bma_assert(pStr != NULL);
@@ -3338,7 +3330,7 @@ BMA_DEF bma_bool_t bma_Utf16StrBldr_strtsWthUtf16(bma_Utf16StrBldr *pSelf, const
 	return (memcmp(pSelf->pStr, pStr, l * sizeof(wchar_t)) == 0);
 }
 
-BMA_DEF bma_bool_t bma_Utf16StrBldr_endsWthUtf16(bma_Utf16StrBldr *pSelf, const wchar_t* pStr) {
+bma_bool_t bma_Utf16StrBldr_endsWthUtf16(bma_Utf16StrBldr *pSelf, const wchar_t* pStr) {
 	size_t l;
 	bma_assert(pSelf != NULL);
 	bma_assert(pStr != NULL);
@@ -3359,7 +3351,7 @@ struct bma_StrTreeNodeHdr_ {
 
 #define BMA_STRTREE_NODE_HDR_SZ (sizeof(bma_StrTreeNodeHdr_) - sizeof(bma_max_align_t))
 
-BMA_DEF void bma_StrTree_ctor_impl(
+void bma_StrTree_ctor_impl(
 	bma_StrTree *pSelf,
 	char sep,
 	size_t elemSz,
@@ -3383,7 +3375,7 @@ BMA_DEF void bma_StrTree_ctor_impl(
 #endif
 }
 
-BMA_DEF void bma_StrTreeNode_del(bma_StrTree *pSelf, bma_StrTreeNodeHdr_* pNode) {
+void bma_StrTreeNode_del(bma_StrTree *pSelf, bma_StrTreeNodeHdr_* pNode) {
 	bma_IMemAlloc *pAlloc;
 	size_t i;
 	bma_assert(pSelf != NULL);
@@ -3404,7 +3396,7 @@ BMA_DEF void bma_StrTreeNode_del(bma_StrTree *pSelf, bma_StrTreeNodeHdr_* pNode)
 	bma_free_ext(pAlloc, pNode);
 }
 
-BMA_DEF void bma_StrTree_dtor(bma_StrTree *pSelf, bma_IMemAlloc *pAlloc) {
+void bma_StrTree_dtor(bma_StrTree *pSelf, bma_IMemAlloc *pAlloc) {
 	bma_assert(pSelf != NULL);
 	(void)pAlloc;
 	bma_StrTreeNode_del(pSelf, pSelf->pRoot);
@@ -3413,7 +3405,7 @@ BMA_DEF void bma_StrTree_dtor(bma_StrTree *pSelf, bma_IMemAlloc *pAlloc) {
 #endif
 }
 
-BMA_DEF bma_StrTreeNodeHdr_ *bma_StrTree_findNode(bma_StrTree *pSelf, const char *pPath) {
+bma_StrTreeNodeHdr_ *bma_StrTree_findNode(bma_StrTree *pSelf, const char *pPath) {
 	size_t pathLen;
 	bma_StrTreeNodeHdr_ *pNode;
 	bma_bool_t end = BMA_FALSE;
@@ -3456,7 +3448,7 @@ BMA_DEF bma_StrTreeNodeHdr_ *bma_StrTree_findNode(bma_StrTree *pSelf, const char
 	return pNode;
 }
 
-BMA_DEF void *bma_StrTree_put_impl(
+void *bma_StrTree_put_impl(
 	bma_StrTree *pSelf,
 	const char *pPath,
 	void *pValue
@@ -3522,7 +3514,7 @@ BMA_DEF void *bma_StrTree_put_impl(
 	return pElem;
 }
 
-BMA_DEF void *bma_StrTree_get_impl(
+void *bma_StrTree_get_impl(
 	bma_StrTree *pSelf,
 	const char *pPath
 	BMA_DBG_OPT_PARAM(const char *pType)
@@ -3538,7 +3530,7 @@ BMA_DEF void *bma_StrTree_get_impl(
 	return ((char*)pNode) + BMA_STRTREE_NODE_HDR_SZ;
 }
 
-BMA_DEF bma_bool_t bma_StrTree_rmv_impl(
+bma_bool_t bma_StrTree_rmv_impl(
 	bma_StrTree *pSelf,
 	const char *pPath,
 	void *pOptOutValue

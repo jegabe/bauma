@@ -69,7 +69,7 @@ Bau 'ma's basic multithreading support
 	typedef int bma_atmc_t;
 	#define bma_atmc_inc(p) __atomic_add_fetch(p, 1, __ATOMIC_SEQ_CST)
 	#define bma_atmc_dec(p) __atomic_sub_fetch(p, 1, __ATOMIC_SEQ_CST)
-	bma_inline bma_atmc_t bma_atmc_cas_impl_(bma_atmc_t *p, bma_atmc_t comp, bma_atmc_t exchg) {
+	BMA_INLINE bma_atmc_t bma_atmc_cas_impl_(bma_atmc_t *p, bma_atmc_t comp, bma_atmc_t exchg) {
 		(void)__atomic_compare_exchange_n(p, &comp, exchg, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
 		return comp;
 	}
@@ -85,7 +85,7 @@ Bau 'ma's basic multithreading support
 	typedef int bma_atmc_t;
 	#define bma_atmc_inc(p) (++(*(p)))
 	#define bma_atmc_dec(p) (--(*(p)))
-	bma_inline bma_atmc_t bma_atmc_cas_impl_(bma_atmc_t *p, bma_atmc_t comp, bma_atmc_t exchg) {
+	BMA_INLINE bma_atmc_t bma_atmc_cas_impl_(bma_atmc_t *p, bma_atmc_t comp, bma_atmc_t exchg) {
 		bma_atmc_t old = *p;
 		if (old == comp) {
 			*p = exchg;
@@ -151,23 +151,23 @@ void bma_Wk_dec(bma_Wk *pSelf);
 		bma_Shrd impl; \
 	} name_; \
 	\
-	bma_inline name_ *name_ ## _new_ext(bma_IMemAlloc *pAlloc) { \
+	BMA_INLINE name_ *name_ ## _new_ext(bma_IMemAlloc *pAlloc) { \
 		return bma_lndr_cast(name_, bma_Shrd_new_ext(datatype_, pDtor_, pAlloc)); \
 	} \
 	\
-	bma_inline name_ *name_ ## _new() { \
+	BMA_INLINE name_ *name_ ## _new() { \
 		return bma_lndr_cast(name_, bma_Shrd_new(datatype_, pDtor_)); \
 	} \
 	\
-	bma_inline datatype_ *name_ ## _get(name_ *pSelf) { \
+	BMA_INLINE datatype_ *name_ ## _get(name_ *pSelf) { \
 		return bma_Shrd_get(&pSelf->impl, datatype_); \
 	} \
 	\
-	bma_inline void name_ ## _inc(name_ *pSelf) { \
+	BMA_INLINE void name_ ## _inc(name_ *pSelf) { \
 		bma_Shrd_inc(&pSelf->impl); \
 	} \
 	\
-	bma_inline void name_ ## _dec(name_ *pSelf) { \
+	BMA_INLINE void name_ ## _dec(name_ *pSelf) { \
 		bma_Shrd_dec(&pSelf->impl); \
 	} \
 	\
@@ -175,19 +175,19 @@ void bma_Wk_dec(bma_Wk *pSelf);
 		bma_Wk impl; \
 	} namewk_; \
 	\
-	bma_inline namewk_ *namewk_ ## _new(name_ *pShrd) { \
+	BMA_INLINE namewk_ *namewk_ ## _new(name_ *pShrd) { \
 		return bma_lndr_cast(namewk_, bma_Wk_new(&pShrd->impl)); \
 	} \
 	\
-	bma_inline name_ *namewk_ ## _lock(namewk_ *pSelf) { \
+	BMA_INLINE name_ *namewk_ ## _lock(namewk_ *pSelf) { \
 		return bma_lndr_cast(name_, bma_Wk_lock(&pSelf->impl)); \
 	} \
 	\
-	bma_inline void namewk_ ## _inc(namewk_ *pSelf) { \
+	BMA_INLINE void namewk_ ## _inc(namewk_ *pSelf) { \
 		bma_Wk_inc(&pSelf->impl); \
 	} \
 	\
-	bma_inline void namewk_ ## _dec(namewk_ *pSelf) { \
+	BMA_INLINE void namewk_ ## _dec(namewk_ *pSelf) { \
 		bma_Wk_dec(&pSelf->impl); \
 	}
 

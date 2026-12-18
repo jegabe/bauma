@@ -59,7 +59,7 @@ containg the function definitions, which can be linked afterwards.
 
 /* Define this before including when something else is needed */
 #ifndef BMA_DBG
-	#ifdef NDEBUG /* Standard way of detecting releas build */
+	#ifdef NDEBUG /* Standard way of detecting release build */
 		#define BMA_DBG 0 /* release build */
 	#else
 		#define BMA_DBG 1 /* debug build */
@@ -136,6 +136,7 @@ containg the function definitions, which can be linked afterwards.
 #define bma_bool2str(x) ((x) ? "true" : "false")
 
 #if BMA_IS_WINDOWS
+	/* Native Windows encoding is UTF-16, so wchar_t APIs and operations needed. */
 	#include <wchar.h>
 #endif
 
@@ -171,7 +172,7 @@ containg the function definitions, which can be linked afterwards.
 	#endif
 #else /* older compiler */
 	/* This is a guess but usually those types reflect
-		the maximum */
+		the maximum (C89, C++98) */
 	typedef long bma_intmax_t;
 	typedef unsigned long bma_uintmax_t;
 	#define BMA_INTMAX_PRFX "l"
@@ -188,7 +189,7 @@ containg the function definitions, which can be linked afterwards.
 #endif
 
 /* Max. value of size_t data type */
-#ifdef SIZE_MAX
+#ifdef SIZE_MAX /* Available on modern compilers */
 	#define BMA_SIZE_MAX SIZE_MAX
 #elif defined(_WIN64)
 	#define BMA_SIZE_MAX (0xFFFFFFFFFFFFFFFF)
@@ -256,13 +257,13 @@ BMA_STATIC_ASSERT((((size_t)BMA_SIZE_MAX) + 1u) == 0u);    /* the real maximum *
 
 /* Support for suppression of maybe unused static inline functions */
 #if (defined(__cplusplus) && __cplusplus >= 201703L)
-	#define bma_maybe_unused [[maybe_unused]]
+	#define BMA_MAYBE_UNUSED [[maybe_unused]]
 #elif (defined(__GNUC__) && (__GNUC__ >= 3))
-	#define bma_maybe_unused __attribute__((unused))
+	#define BMA_MAYBE_UNUSED __attribute__((unused))
 #elif defined(__clang__)
-	#define bma_maybe_unused __attribute__((unused))
+	#define BMA_MAYBE_UNUSED __attribute__((unused))
 #else /* Unknown compiler */
-	#define bma_maybe_unused
+	#define BMA_MAYBE_UNUSED
 #endif
 
 #ifdef __cplusplus
@@ -286,9 +287,9 @@ which might produce slower and bloatier code, but it will still
 compile and work just fine
 */
 #if BMA_COMPILER_SUPPORTS_INLINE
-	#define bma_inline bma_maybe_unused static inline
+	#define BMA_INLINE BMA_MAYBE_UNUSED static inline
 #else
-	#define bma_inline bma_maybe_unused static
+	#define BMA_INLINE BMA_MAYBE_UNUSED static
 #endif
 
 /*! For %g to printf double's that don't loose precision when re-parsed from string */
@@ -305,7 +306,7 @@ Example: "-9.999999999999999e+308"
 	extern "C" {
 #endif
 
-/*! Initial dynamic array cap for various containers */
+/*! Initial dynamic array capacity for various containers */
 #define BMA_INIT_CAP 16u
 
 /*! Capacity increase for various containers */
@@ -759,56 +760,56 @@ void bma_Vec_clear(bma_Vec *pSelf);
 		bma_Vec impl; \
 	} name_; \
 	\
-	bma_inline void name_ ## _ctor_ext(name_ *pSelf, bma_IMemAlloc* pAlloc) { \
+	BMA_INLINE void name_ ## _ctor_ext(name_ *pSelf, bma_IMemAlloc* pAlloc) { \
 		bma_Vec_ctor_ext(&pSelf->impl, datatype_, pDtor_, pAlloc); \
 	} \
 	\
-	bma_inline void name_ ## _ctor(name_ *pSelf) { \
+	BMA_INLINE void name_ ## _ctor(name_ *pSelf) { \
 		bma_Vec_ctor(&pSelf->impl, datatype_, pDtor_); \
 	} \
 	\
-	bma_inline void name_ ## _dtor(name_ *pSelf, bma_IMemAlloc *pAlloc) { \
+	BMA_INLINE void name_ ## _dtor(name_ *pSelf, bma_IMemAlloc *pAlloc) { \
 		(void)pAlloc; \
 		bma_Vec_dtor(&pSelf->impl, NULL); \
 	} \
 	\
-	bma_inline void name_ ## _rsrv(name_ *pSelf, size_t num) { \
+	BMA_INLINE void name_ ## _rsrv(name_ *pSelf, size_t num) { \
 		bma_Vec_rsrv(&pSelf->impl, num); \
 	} \
 	\
-	bma_inline void name_ ## _appnd(name_ *pSelf, datatype_ *pElem) { \
+	BMA_INLINE void name_ ## _appnd(name_ *pSelf, datatype_ *pElem) { \
 		bma_Vec_appnd(&pSelf->impl, datatype_, pElem); \
 	} \
 	\
-	bma_inline datatype_ *name_ ## _at(name_ *pSelf, size_t index) { \
+	BMA_INLINE datatype_ *name_ ## _at(name_ *pSelf, size_t index) { \
 		return bma_Vec_at(&pSelf->impl, index, datatype_); \
 	} \
 	\
-	bma_inline datatype_ *name_ ## _getData(name_ *pSelf) { \
+	BMA_INLINE datatype_ *name_ ## _getData(name_ *pSelf) { \
 		return bma_Vec_getData(&pSelf->impl, datatype_); \
 	} \
 	\
-	bma_inline size_t name_ ## _getSz(const name_ *pSelf) { \
+	BMA_INLINE size_t name_ ## _getSz(const name_ *pSelf) { \
 		return bma_Vec_getSz(&pSelf->impl); \
 	} \
 	\
-	bma_inline size_t name_ ## _getCap(const name_ *pSelf) { \
+	BMA_INLINE size_t name_ ## _getCap(const name_ *pSelf) { \
 		return bma_Vec_getCap(&pSelf->impl); \
 	} \
 	\
-	bma_inline bma_IMemAlloc *name_ ## _getAlloc(name_ *pSelf) { \
+	BMA_INLINE bma_IMemAlloc *name_ ## _getAlloc(name_ *pSelf) { \
 		return bma_Vec_getAlloc(&pSelf->impl); \
 	} \
 	\
-	bma_inline void name_ ## _each(name_ *pSelf, bma_each_t pFunc, void *pOptUsrDta) { \
+	BMA_INLINE void name_ ## _each(name_ *pSelf, bma_each_t pFunc, void *pOptUsrDta) { \
 		bma_Vec_each(&pSelf->impl, pFunc, pOptUsrDta); \
 	} \
 	\
-	bma_inline bma_bool_t name_ ## _rmv(name_ *pSelf, size_t index, datatype_ *pOptRmvdElem) { \
+	BMA_INLINE bma_bool_t name_ ## _rmv(name_ *pSelf, size_t index, datatype_ *pOptRmvdElem) { \
 		return bma_Vec_rmv(&pSelf->impl, index, pOptRmvdElem, datatype_); \
 	} \
 	\
-	bma_inline void name_ ## _clear(name_ *pSelf) { \
+	BMA_INLINE void name_ ## _clear(name_ *pSelf) { \
 		bma_Vec_clear(&pSelf->impl); \
 	}
 
@@ -933,40 +934,40 @@ void bma_HshMp_clear(bma_HshMp* pSelf);
 		bma_HshMp impl; \
 	} name_; \
 	\
-	bma_inline void name_ ## _ctor_ext(name_ *pSelf, bma_IMemAlloc* pAlloc) { \
+	BMA_INLINE void name_ ## _ctor_ext(name_ *pSelf, bma_IMemAlloc* pAlloc) { \
 		bma_HshMp_ctor_ext(&pSelf->impl, keyType_, valueType_, pKeyDtor_, pValueDtor_, pKeyHsh_, pKeyEq_, pAlloc); \
 	} \
 	\
-	bma_inline void name_ ## _ctor(name_ *pSelf) { \
+	BMA_INLINE void name_ ## _ctor(name_ *pSelf) { \
 		bma_HshMp_ctor(&pSelf->impl, keyType_, valueType_, pKeyDtor_, pValueDtor_, pKeyHsh_, pKeyEq_); \
 	} \
 	\
-	bma_inline void name_ ## _dtor(name_ *pSelf, bma_IMemAlloc *pAlloc) { \
+	BMA_INLINE void name_ ## _dtor(name_ *pSelf, bma_IMemAlloc *pAlloc) { \
 		(void)pAlloc; \
 		bma_HshMp_dtor(&pSelf->impl, NULL); \
 	} \
 	\
-	bma_inline size_t name_ ## _getSz(const name_ *pSelf) { \
+	BMA_INLINE size_t name_ ## _getSz(const name_ *pSelf) { \
 		return bma_HshMp_getSz(&pSelf->impl); \
 	} \
 	\
-	bma_inline bma_bool_t name_ ## _put(name_ *pSelf, keyType_ *pKey, valueType_ *pValue) { \
+	BMA_INLINE bma_bool_t name_ ## _put(name_ *pSelf, keyType_ *pKey, valueType_ *pValue) { \
 		return bma_HshMp_put(&pSelf->impl, pKey, pValue, keyType_, valueType_); \
 	} \
 	\
-	bma_inline valueType_ *name_ ## _get(name_ *pSelf, const keyType_ *pKey) { \
+	BMA_INLINE valueType_ *name_ ## _get(name_ *pSelf, const keyType_ *pKey) { \
 		return bma_HshMp_get(&pSelf->impl, pKey, keyType_, valueType_); \
 	} \
 	\
-	bma_inline bma_bool_t name_ ## _rmv(name_ *pSelf, const keyType_ *pKey, valueType_ *pOptOutValue) { \
+	BMA_INLINE bma_bool_t name_ ## _rmv(name_ *pSelf, const keyType_ *pKey, valueType_ *pOptOutValue) { \
 		return bma_HshMp_rmv(&pSelf->impl, pKey, keyType_, pOptOutValue, valueType_); \
 	} \
 	\
-	bma_inline void name_ ## _each(name_ *pSelf, bma_each_t pFunc, void *pOptUsrDta) { \
+	BMA_INLINE void name_ ## _each(name_ *pSelf, bma_each_t pFunc, void *pOptUsrDta) { \
 		bma_HshMp_each(&pSelf->impl, pFunc, pOptUsrDta); \
 	} \
 	\
-	bma_inline void name_ ## _clear(name_ *pSelf) { \
+	BMA_INLINE void name_ ## _clear(name_ *pSelf) { \
 		bma_HshMp_clear(&pSelf->impl); \
 	}
 
@@ -1047,43 +1048,43 @@ void bma_HshSt_split_impl(bma_HshSt *pSelf, bma_HshSt *pOther, bma_HshSt *pCommo
 		bma_HshSt impl; \
 	} name_; \
 	\
-	bma_inline void name_ ## _ctor_ext(name_ *pSelf, bma_IMemAlloc *pAlloc) { \
+	BMA_INLINE void name_ ## _ctor_ext(name_ *pSelf, bma_IMemAlloc *pAlloc) { \
 		bma_HshSt_ctor_ext(&pSelf->impl, keyType_, pKeyDtor_, pKeyHsh_, pKeyEq_, pAlloc); \
 	} \
 	\
-	bma_inline void name_ ## _ctor(name_ *pSelf) { \
+	BMA_INLINE void name_ ## _ctor(name_ *pSelf) { \
 		bma_HshSt_ctor(&pSelf->impl, keyType_, pKeyDtor_, pKeyHsh_, pKeyEq_); \
 	} \
 	\
-	bma_inline void name_ ## _dtor(name_ *pSelf, bma_IMemAlloc *pAlloc) { \
+	BMA_INLINE void name_ ## _dtor(name_ *pSelf, bma_IMemAlloc *pAlloc) { \
 		bma_HshSt_dtor(&pSelf->impl, pAlloc); \
 	} \
 	\
-	bma_inline size_t name_ ## _getSz(const name_ *pSelf) { \
+	BMA_INLINE size_t name_ ## _getSz(const name_ *pSelf) { \
 		return bma_HshSt_getSz(&pSelf->impl); \
 	} \
 	\
-	bma_inline bma_bool_t name_ ## _put(name_ *pSelf, keyType_ *pKey) { \
+	BMA_INLINE bma_bool_t name_ ## _put(name_ *pSelf, keyType_ *pKey) { \
 		return bma_HshSt_put(&pSelf->impl, pKey, keyType_); \
 	} \
 	\
-	bma_inline bma_bool_t name_ ## _cntns(name_ *pSelf, keyType_ const *pKey) { \
+	BMA_INLINE bma_bool_t name_ ## _cntns(name_ *pSelf, keyType_ const *pKey) { \
 		return bma_HshSt_cntns(&pSelf->impl, pKey, keyType_); \
 	} \
 	\
-	bma_inline bma_bool_t name_ ## _rmv(name_ *pSelf, keyType_ const *pKey) { \
+	BMA_INLINE bma_bool_t name_ ## _rmv(name_ *pSelf, keyType_ const *pKey) { \
 		return bma_HshSt_rmv(&pSelf->impl, pKey, keyType_); \
 	} \
 	\
-	bma_inline void name_ ## _each(name_ *pSelf, bma_each_t pFunc, void *pOptUsrDta) { \
+	BMA_INLINE void name_ ## _each(name_ *pSelf, bma_each_t pFunc, void *pOptUsrDta) { \
 		bma_HshSt_each(&pSelf->impl, pFunc, pOptUsrDta); \
 	} \
 	\
-	bma_inline void name_ ## _clear(name_ *pSelf) { \
+	BMA_INLINE void name_ ## _clear(name_ *pSelf) { \
 		bma_HshSt_clear(&pSelf->impl); \
 	} \
 	\
-	bma_inline void name_ ## _split(name_ *pSelf, name_ *pOther, name_ *pCommon, name_ *pOnlyInSelf, name_ *pOnlyInOther, bma_cpy_t copier) { \
+	BMA_INLINE void name_ ## _split(name_ *pSelf, name_ *pOther, name_ *pCommon, name_ *pOnlyInSelf, name_ *pOnlyInOther, bma_cpy_t copier) { \
 		bma_HshSt_split(&pSelf->impl, &pOther->impl, pCommon ? &pCommon->impl : NULL, \
 			pOnlyInSelf ? &pOnlyInSelf->impl : NULL, pOnlyInOther ? &pOnlyInOther->impl : NULL, copier, keyType_); \
 	}
@@ -1250,28 +1251,28 @@ bma_bool_t bma_StrTree_rmv_impl(
 		bma_StrTree impl; \
 	} name_; \
 	\
-	bma_inline void name_ ## _ctor_ext(name_ *pSelf, bma_IMemAlloc* pAlloc) { \
+	BMA_INLINE void name_ ## _ctor_ext(name_ *pSelf, bma_IMemAlloc* pAlloc) { \
 		bma_StrTree_ctor_ext(&pSelf->impl, sep_, type_, pElemDtor_, pAlloc); \
 	} \
 	\
-	bma_inline void name_ ## _ctor(name_ *pSelf) { \
+	BMA_INLINE void name_ ## _ctor(name_ *pSelf) { \
 		bma_StrTree_ctor(&pSelf->impl, sep_, type_, pElemDtor_); \
 	} \
 	\
-	bma_inline void name_ ## _dtor(name_ *pSelf, bma_IMemAlloc *pAlloc) { \
+	BMA_INLINE void name_ ## _dtor(name_ *pSelf, bma_IMemAlloc *pAlloc) { \
 		(void)pAlloc; \
 		bma_StrTree_dtor(&pSelf->impl, NULL); \
 	} \
 	\
-	bma_inline type_ *name_ ## _put(name_ *pSelf, const char *pPath, type_ *pValue) { \
+	BMA_INLINE type_ *name_ ## _put(name_ *pSelf, const char *pPath, type_ *pValue) { \
 		return (type_*)bma_StrTree_put(&pSelf->impl, pPath, type_, pValue); \
 	} \
 	\
-	bma_inline type_ *name_ ## _get(name_ *pSelf, const char *pPath) { \
+	BMA_INLINE type_ *name_ ## _get(name_ *pSelf, const char *pPath) { \
 		return bma_StrTree_get(&pSelf->impl, pPath, type_); \
 	} \
 	\
-	bma_inline bma_bool_t name_ ## _rmv(name_ *pSelf, const char *pPath, type_ *pOptOutValue) { \
+	BMA_INLINE bma_bool_t name_ ## _rmv(name_ *pSelf, const char *pPath, type_ *pOptOutValue) { \
 		return bma_StrTree_rmv(&pSelf->impl, pPath, type_, pOptOutValue); \
 	} \
 

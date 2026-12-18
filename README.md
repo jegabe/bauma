@@ -151,6 +151,35 @@ That particular style has been proven to be very robust and it also avoids to mu
 Code nesting should be avoided. Best stick to max. 2-3 levels of nesting/indentation. The "goto out" approach
 helps with avoiding to much nesting in error handling
 
+## Containers, Algorithms and Type Erasure
+
+bau'mas container and algorith library is called "ccal" (C container and algorithms) and contained in ccal.h.
+Various containers perform what is commonly called "type erasure": They don't store type information but only
+data in form of void pointers and size_t length. This has several advantages and disadvantages:
+
+Advantages:
+- One compiled-out implementation for one container type -> less code
+- Type agnostic containers can be used for a big variety of types and can also be nested, like vector of vector of int
+
+Disadvantages:
+- API is type unsafe and contains much void pointer stuff -> but see below how this can be fixed
+- Data type size and pointers to destructors need to be stored inside the container, making it slightly bigger than needed
+
+To avoid the bigges disadvantage of type-unsafety, the generic containers offer some wrapper macro like BMA_DEF_VEC that
+spits out a set of inline functions and a struct that wraps a container and provides a type safe API on top of the generic one.
+The user is free to use the generic, type-unsafe API or the type safe one. The inline functions are one-liners and should inline
+with every compiler when optimizations are turned on, giving zero overhead over that abstraction. Only for old compilers that don't
+know the inline keyword or when optimization is turned off or debug information generation is turned on, the inlining won't happen.
+
+If you are an experienced programmer, you will grasp very quickly how the container and algorithms work.
+
+Containers can either be "owning" the data or just "storing" data in a referencing way. When storing complex data that needs destruction,
+a destructor function pointer can be passed to the container. Then, in the "owning" case, the container will call that destructor
+on every living element in the container. Destructors usually have an allocator argument; this can mostly be ignored. It can be
+used for container elements that need dynamic memory allocation. Since a container passes its allocator to the destuctor, the same allocator
+can be used for the container and for the contained elements. The default memory allocator should be appropriate for most cases, but
+for special cases, custom allocators, like pools or linear/thread-local allocators can be passed to the containers.
+
 ## bauma.nj file format
 
 TODO

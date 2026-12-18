@@ -29,7 +29,7 @@ SOFTWARE.
 File system utilities
 */
 #include <stdio.h>
-#include <bma/ccal.h>
+#include "ccal.h"
 
 #ifdef __cplusplus
 	extern "C" {
@@ -96,7 +96,7 @@ bma_bool_t bma_scnFrFles(const char *pPath, bma_FlNmSet* pOut, bma_bool_t recurs
 #if (defined(BMA_FS_IMPL) || defined(BMA_IMPL))
 
 #if BMA_IS_WINDOWS
-	#include <bma/win.h>
+	#include "win.h"
 	#include <wchar.h>
 #elif BMA_IS_POSIX
 	#include <errno.h>

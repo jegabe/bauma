@@ -70,7 +70,7 @@ the parser will fail or give surprising results. So don't do that.
 
 #include <limits.h>
 #include <float.h>
-#include <bma/ccal.h>
+#include "ccal.h"
 
 #ifdef __cplusplus
 	extern "C" {

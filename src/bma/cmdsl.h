@@ -78,7 +78,7 @@ The built-in functions are:
 	The resulting fields are passed as the function's parameters. For example,
 	%call(%get(MYVAR),PARAM1%,PARAM2) calls the function named by MYVAR with PARAM1 and PARAM2 as its parameters.
 */
-#include <bma/ccal.h>
+#include "ccal.h"
 
 #ifdef __cplusplus
 	extern "C" {

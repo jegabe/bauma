@@ -29,7 +29,7 @@ SOFTWARE.
 Random utils
 */
 #include <time.h>
-#include <bma/ccal.h>
+#include "ccal.h"
 
 #ifdef __cplusplus
 	extern "C" {

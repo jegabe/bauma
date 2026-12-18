@@ -29,7 +29,7 @@ SOFTWARE.
 Bau 'ma's logging framework
 
 */
-#include <bma/ccal.h>
+#include "ccal.h"
 
 #ifdef __cplusplus
 	extern "C" {
@@ -179,7 +179,7 @@ void bma_Log_addCnslSink(const char* pPath, bma_LogLevel level);
 #include <string.h>
 #include <stdlib.h>
 #include <time.h>
-#include <bma/thrd.h>
+#include "thrd.h"
 
 #ifdef __cplusplus
 	extern "C" {

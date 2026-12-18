@@ -58,7 +58,7 @@ The parser can also construct vectors in the output structure if it is just zero
 so a simple "memset(&output, 0, sizeof(output))" is enough to prepare the output structure for parsing.
 
 */
-#include <bma/ccal.h>
+#include "ccal.h"
 
 #ifdef __cplusplus
 	extern "C" {

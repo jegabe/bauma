@@ -1,12 +1,12 @@
 #include <stdio.h>
 #include <string.h>
 #define BMA_IMPL
-#include <bma/ccal.h>
-#include <bma/cmdln.h>
-#include <bma/fs.h>
-#include <bma/nj.h>
-#include <bma/scninc.h>
-#include <bma/log.h>
+#include "ccal.h"
+#include "cmdln.h"
+#include "fs.h"
+#include "nj.h"
+#include "scninc.h"
+#include "log.h"
 
 #define BMA_CMD_TYPE_BAUMA   1
 #define BMA_CMD_TYPE_GET_INC 2

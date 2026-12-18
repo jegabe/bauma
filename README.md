@@ -18,31 +18,29 @@ Bau'ma detects that as application and will create a `hello_world` executable.
 
 What is Bau 'ma?
 
-Bau 'ma is a fun/hobby project to build a simple, minimalistic build and packaging system for C and C++. Ideally, only a bunch of .c, .cpp and .h files is needed for a project and all can be built and packaged with a single command without having any script, CMake file or whatsoever. So it is kind of an anti-approach to CMake, conan, vcpackage and all of that stuff. Bau' ma will call the compiler, linker and other tools directly, without having another intermediate build tool such as `Make` involved. That reduces risk that something goes wrong to a minimum. When using transitive dependencies and downloading other code while building, external programs like `Git` might get called for doing that.
+Bau 'ma is a fun/hobby project to build a simple, minimalistic build and packaging system for C and C++. Ideally, only a bunch of .c, .cpp and/or .h files is needed for a project and all can be built and packaged with a single command without having any script, CMake file or whatsoever. So it is kind of an anti-approach to CMake, conan, vcpackage and all of that stuff. Bau' ma will call the compiler, linker and other tools directly, without having another intermediate build tool such as `Make` involved. That reduces risk that something goes wrong to a minimum. When using transitive dependencies and downloading other code while building, external programs like `Git` might get called for doing that (see below).
 
-Bau 'ma only consists of a bunch of header files and one C file and can be compiled and linked by any C compiler with one command. So,
-additionally to bauma being simplistic, building of it is also simplistic. Goal is to make it easy for developers to change bauma and
-build it without effort.
+Bau 'ma only consists of a bunch of header files and one C file and can be compiled and linked by any C compiler with only ONE command. So,
+additionally to bauma being simplistic, building of it is also simplistic and requires no further build system or script.
 
 The project is in a very early stage, so don't expect anything yet.
 
 "Bau 'ma" is german slang and translates to something like "Just go and build it".
 
-This simplicity is possible by having conventions about how code is organised, so that the build system can detect that (convention over configuration
-approach).
+This simplicity is possible by having conventions about how code is organised, so that the build system can detect that (convention over configuration approach).
 
 ## What it is as well
 
-It is also a fun place to try things out, like minimalistic C header-only general purpose libs that have little or no dependencies. Those libs (parts of bauma) can be used anywhere else since they can be just downloaded and used without package managing. Development of it should be fun since it is a hobby project anyways.
+It is also a fun place to try things out, like minimalistic STB-style C header-only general purpose libs that have little or no dependencies. Those libs (parts of bauma) can be used anywhere else since they can be just downloaded and used without package managing. Development of it should be fun since it is a hobby project anyways.
 
 ## What it is not
 
-Bau 'ma should make life easier, so it isn't anything comparable to other build systems or package managers. If you need mega-configurability and invoke a thousand tools, it won't be the right thing. Or it only will be the right thing when combined with other stuff that handles the complexity. Ideally, it is a build system for very portable general purpose C and C++ code that was witten to be built with Bau 'ma and the described conventions.
+Bau 'ma should make life easier, so it isn't anything comparable to other build systems or package managers. If you need mega-configurability and invoke a thousand tools, it won't be the right thing.
 
 # Conventions
 
 Conventions help. Even when later transitioning away from Bau 'ma and using something else to build, the conventions can stay and help to have everything pretty and organized. Anyone who uses CMake or package managers like conan know what a pain it is to deal with code that doesn't
-follow conventions
+follow conventions.
 
 ## General
 
@@ -78,7 +76,7 @@ The main file should be in a sub folder named as the application, so `src/myapp/
 
 ## Libraries
 
-A library is organised into a `src/` subfolder for private sources and a `include/` folder for public header files. By default, a statically linked library is assumed. When the `main.c`/`main.cpp` is present as described in "Application", the project is compiled and linked to be an executable. When `src/` is missing and only `include/` is there, it is assumed to be a header-only library for which no compilation/linking steps are done.
+A library is organised into a `src/` subfolder for private sources and a `include/` folder for public header files. By default, a statically linked library is assumed. When the `main.c`/`main.cpp` is present as described in "Application", the project is compiled and linked to be an executable. When `src/` is missing and only `include/` is there, it is assumed to be a header-only library for which no compilation/linking steps are done. Such a library doesn't need building but can be packaged and consumed by another project.
 
 When a project should be compiled and linked as dynamically linked/shared library, a `bauma.nj` configuration file is needed
 in the root of the project because that can't be auto-detected.
@@ -89,12 +87,69 @@ By default, all code found is compiled: `.c` files as C code, `.cpp` or `.cc` or
 
 # How Bau'ma itself is built and organized
 
-The idea is to have a simple build system written in the common sub-set of both C++98 and C89, which I call "Eternal C" because it's basically a subset which will basically compile forever. C as language isn't really going anywhere but is available everywhere, which is a very good thing. Yes, it is an old and unsafe language, but we are experts and know how to deal with that *smile*. Common sub-set means that the incompatible regions between C and C++ are avoided or abstracted away.
+The idea is to have a simple build system written in the common sub-set of both C++98 and C89, which I call "Eternal C" because it's basically a subset which will compile now, 20 years in the past and in the future as well. C as language isn't really going anywhere but is available everywhere, which is a very good thing. Yes, it is an old and unsafe language, but we are experts and know how to deal with that *smile*. Common sub-set means that the incompatible regions between C and C++ are avoided or abstracted away.
 
 For what is incompatible, read https://en.wikipedia.org/wiki/Compatibility_of_C_and_C%2B%2B.
 
 Bau 'ma only consists of a bunch of general purpose header-only libraries in form of some `.h` files and one `.c` file as entry point.
 One single command line can build all of Bau 'ma in one go.
+
+## Coding conventions
+
+The library parts are built in form of STB-style header only libraries. If you don't know what that is, google it. Basically, each
+library is build by putting declarations first in the heade file, followed by implementation under a "#define" (preprocessor switch).
+That way, when consuming the library, the compiler only reads out the declarations. When defining the switch, which here is called
+BMA_<LIBRARY_NAME>_IMPL or BMA_IMPL, the definitions are also passed to the compiler. Thus, only one single .c/.cpp file should include
+a library with the switch set to not have linker errors
+
+We prefer tabs for indentation. This way, the developer can choose the displayed tab width like he/she wants to. Tabs are only used
+as indenter and shouldn't appear anywhere else. The original maintainer uses 8 space-wide tabs, like Linus Torvald prefers it.
+
+The brace style is basically K&R style, but for functions, we also put the opening curly brace in the same line as the declarations,
+
+like
+
+```
+int func() {
+	return 0;
+}
+```
+
+## Error handling and resource allocation
+
+A function should be organized by first declaring all variables (C89 dictates that partially), then resource allocation, then the logic, then the cleanup. Clean-up is usually done by code that appears after the "out" label. When anything happens in a function, it is easy to jump out of the function and doing the clean-up by using the "out" label. This way, the clean-ip is coded only once. Abstract example:
+
+```
+int func(int arg) {
+	int result = 0;
+	resource_type_a resource_a;
+	resource_type_b resource_b;
+
+	resource_type_a_ctor(&resource_a);
+	resource_type_b_ctor(&resource_b);
+
+	/* some code that does something */
+	if (error_occured) goto out;
+
+	/* some code that does something */
+	if (error_occured) goto out;
+
+	/* success result immediately before the "out" label */
+	result = 1;
+out:
+	/* clean-up code goes after the "out" label */
+	resource_type_b_ctor(&resource_b, NULL);
+	resource_type_a_ctor(&resource_b, NULL);
+	return result;
+}
+```
+
+That particular style has been proven to be very robust and it also avoids to much code nesting.
+
+## Code nesting
+
+Code nesting should be avoided. Best stick to max. 2-3 levels of nesting/indentation. The "goto out" approach
+helps with avoiding to much nesting in error handling
 
 ## bauma.nj file format
 

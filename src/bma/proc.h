@@ -28,8 +28,8 @@ SOFTWARE.
 
 Sub process management
 */
-#include <bma/ccal.h>
-#include <bma/fs.h>
+#include "ccal.h"
+#include "fs.h"
 
 #ifdef __cplusplus
 	extern "C" {
@@ -113,7 +113,7 @@ bma_bool_t bma_runCmd_ext(const char *pCmd, int *pExitCode, bma_StrBldr *pOut, b
 	#include <limits.h>
 	#include <string.h>
 	#include <wchar.h>
-	#include <bma/win.h>
+	#include "win.h"
 #elif BMA_IS_POSIX
 	#include <ctype.h>
 	#include <errno.h>
@@ -981,7 +981,7 @@ out:
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-#include <bma/fs.h>
+#include "fs.h"
 
 #ifdef __cplusplus
 	extern "C" {

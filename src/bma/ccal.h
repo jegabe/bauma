@@ -327,24 +327,32 @@ extern const bma_IMemAlloc bma_dfltMemAlloc;
 #define bma_getDfltMemAlloc() \
 	((bma_IMemAlloc* const)&bma_dfltMemAlloc)
 
+#define bma_malloc_ext(pAlloc, size) \
+	((*(pAlloc)->pRllc)((pAlloc), NULL, (size), NULL))
+
+#define bma_malloc(size) bma_malloc_ext(bma_getDfltMemAlloc(), size)
+
 #define bma_malloc_d_ext(pAlloc, datatype) \
 	((datatype*)((*(pAlloc)->pRllc)((pAlloc), NULL, sizeof(datatype), NULL)))
 
 #define bma_malloc_d(datatype) bma_malloc_d_ext(bma_getDfltMemAlloc(), datatype)
 
 #define bma_free_ext(pAlloc, p) \
-	((void)((*(pAlloc)->pRllc)(pAlloc, (p), 0, NULL)))
+	((void)((*(pAlloc)->pRllc)((pAlloc), (p), 0, NULL)))
 
 #define bma_free(p) bma_free_ext(bma_getDfltMemAlloc(), (p))
 
-void *bma_realloc_impl(bma_IMemAlloc *pAlloc, void *pOld, size_t typeSize, size_t newCnt, size_t *pOptRealNewCnt);
+#define bma_realloc_ext(pAlloc, pOld, newSz) \
+	((*(pAlloc)->pRllc)((pAlloc), (pOld), newSz, NULL))
 
-#define bma_realloc_ext(pAlloc, type, pOld, newCnt, pRealNewCnt) \
-	(type*)bma_realloc_impl((pAlloc), (void*)(pOld), sizeof(type), (newCnt), (pRealNewCnt))
+#define bma_realloc(pOld, newSz) bma_realloc_ext(bma_getDfltMemAlloc(), pOld, newSz)
 
-#define bma_realloc(pOld, type, newCnt) \
-	(type*)bma_realloc_impl(bma_getDfltMemAlloc(), (void*)(pOld), sizeof(type), (newCnt), NULL)
+void *bma_realloc_d_impl(bma_IMemAlloc *pAlloc, void *pOld, size_t typeSize, size_t newCnt, size_t *pOptRealNewCnt);
 
+#define bma_realloc_d_ext(pAlloc, type, pOld, newCnt, pRealNewCnt) \
+	(type*)bma_realloc_d_impl((pAlloc), (void*)(pOld), sizeof(type), (newCnt), (pRealNewCnt))
+
+#define bma_realloc_d(pOld, type, newCnt) bma_realloc_d_ext(bma_getDfltMemAlloc(), pOld, type, newCnt)
 
 typedef void (*bma_dtor_t)(void *p, bma_IMemAlloc *pOptAlloc);
 
@@ -1271,7 +1279,7 @@ bma_bool_t bma_StrTree_rmv_impl(
 #if BMA_IS_WINDOWS
 	/* xlate UTF-16 to UTF-8 to allow special chars in argc/argv on Windows */
 	#define BMA_MAIN(argc_, argv_) \
-		extern int bma_main_impl_(int argc_, char *argv_[]); \
+		int bma_main_impl_(int argc_, char *argv_[]); \
 		int wmain(int argc, wchar_t **argv) { \
 			bma_IMemAlloc *pAlloc; \
 			char **argvA; \
@@ -1327,7 +1335,7 @@ bma_bool_t bma_StrTree_rmv_impl(
 	extern "C" {
 #endif
 
-void *bma_realloc_impl(bma_IMemAlloc *pAlloc, void *pOld, size_t typeSize, size_t newCnt, size_t *pOptRealNewCnt) {
+void *bma_realloc_d_impl(bma_IMemAlloc *pAlloc, void *pOld, size_t typeSize, size_t newCnt, size_t *pOptRealNewCnt) {
 	size_t realSize = 0;
 	void *pNew;
 	bma_assert(pAlloc != NULL);
@@ -2128,7 +2136,7 @@ void bma_Vec_rsrv(bma_Vec *pSelf, size_t num) {
 	while((pSelf->size + num) > newCap) {
 		newCap = bma_cap_incr(newCap);
 	}
-	pSelf->pData = bma_realloc_impl(pSelf->pAlloc, pSelf->pData, pSelf->elemSz, newCap, &pSelf->cap);
+	pSelf->pData = bma_realloc_d_impl(pSelf->pAlloc, pSelf->pData, pSelf->elemSz, newCap, &pSelf->cap);
 }
 
 void bma_Vec_appnd_impl(

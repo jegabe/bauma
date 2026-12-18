@@ -28,7 +28,7 @@ SOFTWARE.
 Bau 'ma's basic multithreading support
 
 */
-#include <bma/ccal.h>
+#include "ccal.h"
 
 #if BMA_IS_WINDOWS
 	#define BMA_HAS_THRDS 1
@@ -47,7 +47,7 @@ Bau 'ma's basic multithreading support
 
 /* OS headers needed */
 #if BMA_WIN_THRDS
-	#include <bma/win.h>
+	#include "win.h"
 #elif BMA_POSIX_THRDS
 	#include <unistd.h>
 	#include <time.h>

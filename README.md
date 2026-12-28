@@ -208,6 +208,13 @@ For what is incompatible, read https://en.wikipedia.org/wiki/Compatibility_of_C_
 Bau 'ma only consists of a bunch of general purpose header-only libraries in form of some `.h` files and one `.c` file as entry point.
 One single command line can build all of Bau 'ma in one go.
 
+On Linux, `./build.sh` builds Bau'ma and its unit tests using GCC;
+`./build.sh --test` also runs the tests. On Windows, use `build.bat` or
+`build.bat --test` in a Visual Studio Developer Command Prompt. Integration
+tests use isolated profiles and leave their working directories under `build/`.
+The existing CMake integration tests remain available while their standalone
+replacements are completed.
+
 ## Coding conventions
 
 The library parts are built in form of STB-style header only libraries. If you don't know what that is, google it. Basically, each

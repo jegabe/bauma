@@ -158,7 +158,7 @@ typedef unsigned int bma_CmdLnPrseRslt;
         BMA_CMDLN_PRSE_RSLT_HELP_PRINTED if help was requested and printed,
         BMA_CMDLN_PRSE_RSLT_ERR on error
 */
-bma_CmdLnPrseRslt bma_CmdLn_prse(int argc, char **argv, const bma_CmdLnCmdDef *pDef, void *pOutStruct);
+BMA_DEF bma_CmdLnPrseRslt bma_CmdLn_prse(int argc, char **argv, const bma_CmdLnCmdDef *pDef, void *pOutStruct);
 
 typedef void (*bma_CmdLn_clnup)(void*);
 
@@ -186,7 +186,7 @@ BMA_MAIN(argc, argv) {
 }
 \endcode
 */
-void bma_CmdLn_prseOrExit(int argc, char **argv, const bma_CmdLnCmdDef *pDef, void *pOutStruct, bma_dtor_t pOutStructDtor, bma_CmdLn_clnup pClnUpFnc, void *pClnUpFncUsrData);
+BMA_DEF void bma_CmdLn_prseOrExit(int argc, char **argv, const bma_CmdLnCmdDef *pDef, void *pOutStruct, bma_dtor_t pOutStructDtor, bma_CmdLn_clnup pClnUpFnc, void *pClnUpFncUsrData);
 
 #ifdef __cplusplus
 	} /* extern "C" */
@@ -305,7 +305,7 @@ void bma_CmdLn_prntHlp(int argc, char **argv, const bma_CmdLnCmdDef *pDef) {
 	}
 }
 
-bma_CmdLnPrseRslt bma_CmdLn_prse(int argc, char **argv, const bma_CmdLnCmdDef *pDef, void *pOutStruct) {
+BMA_DEF bma_CmdLnPrseRslt bma_CmdLn_prse(int argc, char **argv, const bma_CmdLnCmdDef *pDef, void *pOutStruct) {
 	int i;
 	int frstArg;
 	size_t j;
@@ -345,6 +345,11 @@ bma_CmdLnPrseRslt bma_CmdLn_prse(int argc, char **argv, const bma_CmdLnCmdDef *p
 	/* Find the correct sub-command, if any. */
 	i = 1; /* skip program name */
 	while(pCurrDef->numSubCmds > 0) {
+		if (hlpReqsted && i == argc - 1) {
+			bma_CmdLn_prntHlp(argc, argv, pCurrDef);
+			rslt = BMA_CMDLN_PRSE_RSLT_HELP_PRINTED;
+			goto out;
+		}
 		if (i >= argc) {
 			fprintf(stderr, "Expected sub-command after '%s'\n", argv[i - 1]);
 			goto out;
@@ -538,7 +543,7 @@ out:
 	return rslt;
 }
 
-void bma_CmdLn_prseOrExit(int argc, char **argv, const bma_CmdLnCmdDef *pDef, void *pOutStruct, bma_dtor_t pOutStructDtor, bma_CmdLn_clnup pClnUpFnc, void *pClnUpFncUsrData) {
+BMA_DEF void bma_CmdLn_prseOrExit(int argc, char **argv, const bma_CmdLnCmdDef *pDef, void *pOutStruct, bma_dtor_t pOutStructDtor, bma_CmdLn_clnup pClnUpFnc, void *pClnUpFncUsrData) {
 	int exitCode = 0;
 	bma_CmdLnPrseRslt parseResult = bma_CmdLn_prse(argc, argv, pDef, pOutStruct);
 	BMA_STATIC_ASSERT(BMA_CMDLN_NUM_PRSE_RSLTS == 3U); /* to verify switch is complete */

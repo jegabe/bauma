@@ -47,14 +47,14 @@ typedef unsigned char bma_LogLevel;
 
 typedef struct bma_Log bma_Log;
 
-void bma_Log_init_ext(bma_IMemAlloc *pAlloc);
+BMA_DEF void bma_Log_init_ext(bma_IMemAlloc *pAlloc);
 #define bma_Log_init() bma_Log_init_ext(bma_getDfltMemAlloc())
-void bma_Log_clnup(void);
-bma_Log *bma_Log_get_impl_(const char *pPath);
-bma_bool_t bma_Log_isLoggable_impl_(bma_Log *pLog, bma_LogLevel level);
-void bma_Log_log_impl_(bma_Log *pLog, bma_LogLevel level, const char *pFile, int line, const char *pFmt, ...);
+BMA_DEF void bma_Log_clnup(void);
+BMA_DEF bma_Log *bma_Log_get_impl_(const char *pPath);
+BMA_DEF bma_bool_t bma_Log_isLoggable_impl_(bma_Log *pLog, bma_LogLevel level);
+BMA_DEF void bma_Log_log_impl_(bma_Log *pLog, bma_LogLevel level, const char *pFile, int line, const char *pFmt, ...);
 
-void bma_Log_addCnslSink(const char* pPath, bma_LogLevel level);
+BMA_DEF void bma_Log_addCnslSink(const char* pPath, bma_LogLevel level);
 
 #ifdef BMA_LOG_DISABLE
 
@@ -250,7 +250,7 @@ void bma_LogPtr_dtor(bma_Log **ppLog, bma_IMemAlloc *pAlloc) {
 	bma_free_ext(g_pAlloc, *ppLog);
 }
 
-void bma_Log_init_ext(bma_IMemAlloc *pAlloc) {
+BMA_DEF void bma_Log_init_ext(bma_IMemAlloc *pAlloc) {
 #if BMA_WIN_THRDS
 	HANDLE hConsole;
 	DWORD mode;
@@ -287,7 +287,7 @@ void bma_Log_init_ext(bma_IMemAlloc *pAlloc) {
 	bma_Rw_unlckWrt(&g_createLock);
 }
 
-void bma_Log_clnup(void) {
+BMA_DEF void bma_Log_clnup(void) {
 	bma_assert(g_pRoot != NULL);
 	bma_Rw_lckWrt(&g_createLock);
 	bma_Log_dtor(g_pRoot, NULL);
@@ -353,7 +353,7 @@ bma_Log *bma_Log_getOrCreate(const char *pPath, size_t pathLen, bma_bool_t creat
 	return pResult;
 }
 
-bma_Log *bma_Log_get_impl_(const char *pPath) {
+BMA_DEF bma_Log *bma_Log_get_impl_(const char *pPath) {
 	bma_Log *pResult;
 	size_t pathLen;
 	bma_assert(pPath != NULL);
@@ -371,7 +371,7 @@ bma_Log *bma_Log_get_impl_(const char *pPath) {
 	return pResult;
 }
 
-bma_bool_t bma_Log_isLoggable_impl_(bma_Log *pLog, bma_LogLevel level) {
+BMA_DEF bma_bool_t bma_Log_isLoggable_impl_(bma_Log *pLog, bma_LogLevel level) {
 	bma_atmc_t currLvl = bma_atmc_cas(&pLog->minLevel, 0, 0);
 	bma_bool_t result = (bma_bool_t)(level >= (bma_LogLevel)currLvl);
 	return result;
@@ -416,7 +416,7 @@ void bma_Log_callSinks(bma_Log *pLog, bma_LogMsg *pMsg) {
 	}
 }
 
-void bma_Log_log_impl_(bma_Log *pLog, bma_LogLevel level, const char *pFile, int line, const char *pFmt, ...) {
+BMA_DEF void bma_Log_log_impl_(bma_Log *pLog, bma_LogLevel level, const char *pFile, int line, const char *pFmt, ...) {
 	va_list ap;
 	bma_StrBldr pathBldr;
 	bma_StrBldr msgBldr;
@@ -561,7 +561,7 @@ void bma_LogCnslSink_handle(void *pSelf_, bma_LogMsg *pMsg) {
 	printf(" path %s] (%s, file %s, line %d): %s\n", pMsg->pPath, pMsg->pDateTime, pMsg->pFile, pMsg->line, pMsg->pMsg);
 }
 
-void bma_Log_addCnslSink(const char* pPath, bma_LogLevel level) {
+BMA_DEF void bma_Log_addCnslSink(const char* pPath, bma_LogLevel level) {
 	bma_LogCnslSink *pSink;
 	bma_Log *pLog = bma_Log_get(pPath);
 	bma_assert(pLog != NULL);

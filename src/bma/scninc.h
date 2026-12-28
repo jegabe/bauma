@@ -62,7 +62,7 @@ typedef struct bma_ScnndIncldStmt {
 } bma_ScnndIncldStmt;
 
 /*! \brief Destructor for bma_ScnndIncldStmt struture. de-allocates the pPath member with pAlloc */
-void bma_ScnndIncldStmt_dtor(bma_ScnndIncldStmt *pSelf, bma_IMemAlloc *pAlloc);
+BMA_DEF void bma_ScnndIncldStmt_dtor(bma_ScnndIncldStmt *pSelf, bma_IMemAlloc *pAlloc);
 
 /*! \brief Vector for storing scanned #include statements, which is the result of bma_scnFrInclds */
 BMA_DEF_VEC(bma_ScnndIncldStmtVec, bma_ScnndIncldStmt, (bma_dtor_t)&bma_ScnndIncldStmt_dtor)
@@ -76,7 +76,7 @@ Warnings are also appended when scanning succeeds and returns BMA_TRUE.
 Includes inside conditional directives are marked conditional, except inside a conventional #ifndef or
 #if !defined(NAME) file guard whose opening directive is the first conditional directive in the file.
 */
-bma_bool_t bma_scnFrInclds_ext(
+BMA_DEF bma_bool_t bma_scnFrInclds_ext(
 	const char* pFileContent, size_t fileContentLen, bma_ScnndIncldStmtVec *pOut, bma_StrBldr *pErrOrWarn
 );
 
@@ -94,7 +94,7 @@ bma_bool_t bma_scnFrInclds_ext(
 	extern "C" {
 #endif
 
-void bma_ScnndIncldStmt_dtor(bma_ScnndIncldStmt *pSelf, bma_IMemAlloc *pAlloc) {
+BMA_DEF void bma_ScnndIncldStmt_dtor(bma_ScnndIncldStmt *pSelf, bma_IMemAlloc *pAlloc) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pAlloc != NULL);
 	bma_free_ext(pAlloc, (void*)pSelf->pPath);
@@ -317,7 +317,7 @@ bma_bool_t bma_scnFrInclds_addInclude(
 	return BMA_TRUE;
 }
 
-bma_bool_t bma_scnFrInclds_ext(
+BMA_DEF bma_bool_t bma_scnFrInclds_ext(
 	const char* pFileContent, size_t fileContentLen, bma_ScnndIncldStmtVec *pOut, bma_StrBldr *pErrOrWarn
 ) {
 	size_t pos = 0u;

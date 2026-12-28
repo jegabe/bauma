@@ -103,7 +103,7 @@ typedef unsigned int bma_NjDialect;
 
 typedef struct bma_NjNode bma_NjNode;
 
-void bma_njNodePtrDtor(void *ppNode, bma_IMemAlloc *pAlloc);
+BMA_DEF void bma_njNodePtrDtor(void *ppNode, bma_IMemAlloc *pAlloc);
 
 BMA_DEF_VEC(bma_NjNodePtrVec, bma_NjNode*, &bma_njNodePtrDtor)
 
@@ -124,37 +124,37 @@ struct bma_NjNode {
 };
 
 /*! \brief Create a new node in memory without specific type and value */
-bma_NjNode *bma_njNew_ext(bma_IMemAlloc *pAlloc);
+BMA_DEF bma_NjNode *bma_njNew_ext(bma_IMemAlloc *pAlloc);
 
 /*! \brief Same as bma_njNew_ext, using the default memory allocator */
 #define bma_njNew() bma_njNew_ext(bma_getDfltMemAlloc())
 
 /*! \brief Creates a new null-type node */
-bma_NjNode *bma_njNewNull_ext(bma_IMemAlloc *pAlloc);
+BMA_DEF bma_NjNode *bma_njNewNull_ext(bma_IMemAlloc *pAlloc);
 
 /*! \brief Creates a new null-type node using the default memory allocator */
 #define bma_njNewNull() bma_njNewNull_ext(bma_getDfltMemAlloc())
 
 /*! \brief Creates a new bool-type node (true or false) */
-bma_NjNode *bma_njNewBool_ext(bma_bool_t value, bma_IMemAlloc *pAlloc);
+BMA_DEF bma_NjNode *bma_njNewBool_ext(bma_bool_t value, bma_IMemAlloc *pAlloc);
 
 /*! \brief Same as bma_njNewBool_ext, using the default memory allocator */
 #define bma_njNewBool(value) bma_njNewBool_ext((value), bma_getDfltMemAlloc())
 
 /*! \brief Creates a new signed integer-type node */
-bma_NjNode *bma_njNewSigned_ext(bma_intmax_t value, bma_IMemAlloc *pAlloc);
+BMA_DEF bma_NjNode *bma_njNewSigned_ext(bma_intmax_t value, bma_IMemAlloc *pAlloc);
 
 /*! \brief Same as bma_njNewSigned_ext, using the default memory allocator */
 #define bma_njNewSigned(value) bma_njNewSigned_ext((value), bma_getDfltMemAlloc())
 
 /*! \brief Creates a new unsigned integer-type node */
-bma_NjNode *bma_njNewUnsigned_ext(bma_uintmax_t value, bma_IMemAlloc *pAlloc);
+BMA_DEF bma_NjNode *bma_njNewUnsigned_ext(bma_uintmax_t value, bma_IMemAlloc *pAlloc);
 
 /*! \brief Same as bma_njNewUnsigned_ext, using the default memory allocator */
 #define bma_njNewUnsigned(value) bma_njNewUnsigned_ext((value), bma_getDfltMemAlloc())
 
 /*! \brief Creates a new double precision floating point type node */
-bma_NjNode *bma_njNewDouble_ext(double value, bma_IMemAlloc *pAlloc);
+BMA_DEF bma_NjNode *bma_njNewDouble_ext(double value, bma_IMemAlloc *pAlloc);
 
 /*! \brief Same as bma_njNewDouble_ext, using the default memory allocator */
 #define bma_njNewDouble(value) bma_njNewDouble_ext((value), bma_getDfltMemAlloc())
@@ -166,28 +166,28 @@ bma_NjNode *bma_njNewDouble_ext(double value, bma_IMemAlloc *pAlloc);
               BMA_FALSE, the string is copied into the node. In both cases, the node owns the string and will free
               its stored string when the node is deleted.
 */
-bma_NjNode *bma_njNewStr_ext(const char *pValue, bma_bool_t xferOwnership, bma_IMemAlloc *pAlloc);
+BMA_DEF bma_NjNode *bma_njNewStr_ext(const char *pValue, bma_bool_t xferOwnership, bma_IMemAlloc *pAlloc);
 
 /*! \brief Same as bma_njNewStr_ext, using the default memory allocator */
 #define bma_njNewStr(value) bma_njNewStr_ext((value), BMA_FALSE, bma_getDfltMemAlloc())
 
 /*! \brief Creates a new string-type node with a specified length. A copy of the string is stored. */
-bma_NjNode *bma_njNewStrWithLen_ext(const char *pValue, size_t valueLen, bma_IMemAlloc *pAlloc);
+BMA_DEF bma_NjNode *bma_njNewStrWithLen_ext(const char *pValue, size_t valueLen, bma_IMemAlloc *pAlloc);
 
 /*! \brief Same as bma_njNewStrWithLen_ext, using the default memory allocator */
 #define bma_njNewStrWithLen(value, len) bma_njNewStrWithLen_ext((value), (len), bma_getDfltMemAlloc())
 
 /*! \brief Creates a new array-type node. After this call, the array is initialized as empty (0 elements). */
-bma_NjNode *bma_njNewArr_ext(bma_IMemAlloc *pAlloc);
+BMA_DEF bma_NjNode *bma_njNewArr_ext(bma_IMemAlloc *pAlloc);
 
 /*! \brief Same as bma_njNewArr_ext, using the default memory allocator */
 #define bma_njNewArr() bma_njNewArr_ext(bma_getDfltMemAlloc())
 
 /*! \brief Appends an element to an array-type node */
-void bma_njArrAppnd(bma_NjNode* pNode, bma_NjNode* pArrayElement);
+BMA_DEF void bma_njArrAppnd(bma_NjNode* pNode, bma_NjNode* pArrayElement);
 
 /*! \brief Creates a new object-type (map, key-value storage) node */
-bma_NjNode *bma_njNewObj_ext(bma_IMemAlloc *pAlloc);
+BMA_DEF bma_NjNode *bma_njNewObj_ext(bma_IMemAlloc *pAlloc);
 
 /*! \brief Same as bma_njNewObj_ext, using the default memory allocator */
 #define bma_njNewObj() bma_njNewObj_ext(bma_getDfltMemAlloc())
@@ -197,10 +197,10 @@ bma_NjNode *bma_njNewObj_ext(bma_IMemAlloc *pAlloc);
 IMPORTANT: The key node must be of type string. The implementation will only check that in debug mode.
 IMPORTANT: The implementation won't check for duplicate keye; the caller must ensure that
 */
-void bma_njObjAppnd(bma_NjNode* pNode, bma_NjNode *pKey, bma_NjNode *pValue);
+BMA_DEF void bma_njObjAppnd(bma_NjNode* pNode, bma_NjNode *pKey, bma_NjNode *pValue);
 
 /*! \brief Deletes a node and all its children; also the allocated values if there are any */
-void bma_njDelete(bma_NjNode *pNode);
+BMA_DEF void bma_njDelete(bma_NjNode *pNode);
 
 /*!
 \brief Parses a document from representation in memory.
@@ -212,20 +212,20 @@ void bma_njDelete(bma_NjNode *pNode);
 \param pAlloc The memory allocator to use for allocating the node and its children.
               Use ccal_getDfltMemAlloc() to use the default allocator.
 */
-bma_NjNode *bma_njParseExt(bma_NjParseSrc *pStrWithLen,
+BMA_DEF bma_NjNode *bma_njParseExt(bma_NjParseSrc *pStrWithLen,
                                    bma_StrBldr *pErrFormatter,
                                    bma_IMemAlloc *pAlloc);
 
 /*! \brief Parses a complete document, rejecting non-trivia after the root value. */
-bma_NjNode *bma_njParseRoot(bma_NjParseSrc *pStrWithLen,
+BMA_DEF bma_NjNode *bma_njParseRoot(bma_NjParseSrc *pStrWithLen,
                            bma_StrBldr *pErrFormatter,
                            bma_IMemAlloc *pAlloc);
 
 /*! \brief Parses a document from a memory buffer with known length by calling bma_njParseExt */
-bma_NjNode *bma_njParseMem(const void *pMem, size_t len);
+BMA_DEF bma_NjNode *bma_njParseMem(const void *pMem, size_t len);
 
 /*! \brief Parses a document from a null-terminated string using bma_njParseExt */
-bma_NjNode *bma_njParse(const char *pStr);
+BMA_DEF bma_NjNode *bma_njParse(const char *pStr);
 
 /*!
 \brief Looks-up a (sub-)node by using a small DSL to traverse the node tree.
@@ -234,17 +234,17 @@ bma_NjNode *bma_njParse(const char *pStr);
              The path is a string of the form "key1/key2[3]/key4", where keys are object
              keys and numbers in brackets are array indices (0-based). Empty string means the root node itself.
 */
-bma_NjNode *bma_njGet(bma_NjNode *pNode, const char *pPath);
+BMA_DEF bma_NjNode *bma_njGet(bma_NjNode *pNode, const char *pPath);
 
 /*! \brief See bma_njGet but specialized for boolean values. */
-bma_bool_t bma_njGetBool_ext(bma_NjNode *pNode, const char *pPath, bma_bool_t defaultWhenNotFound, bma_bool_t *pOptOutSuccess);
+BMA_DEF bma_bool_t bma_njGetBool_ext(bma_NjNode *pNode, const char *pPath, bma_bool_t defaultWhenNotFound, bma_bool_t *pOptOutSuccess);
 
 /*! \brief See bma_njGetBool but with a default values, meaning returning BMA_FALSE when the node is not found and not reporting errors */
 #define bma_njGetBool(pNode, pPath) bma_njGetBool_ext((pNode), (pPath), BMA_FALSE, NULL)
 
 /*! \brief See bma_njGet but specialized for integer values. By passing min/max as boundaries, any integer type
          can be retrieved. Below are the convenience macros for common integer types. */
-bma_intmax_t bma_njGetInt_ext(bma_NjNode *pNode, const char *pPath, bma_intmax_t minValue, bma_intmax_t maxValue, bma_intmax_t defaultWhenNotFound, bma_bool_t *pOptOutSuccess);
+BMA_DEF bma_intmax_t bma_njGetInt_ext(bma_NjNode *pNode, const char *pPath, bma_intmax_t minValue, bma_intmax_t maxValue, bma_intmax_t defaultWhenNotFound, bma_bool_t *pOptOutSuccess);
 
 /*! \brief See bma_njGetIntExt but specialized for short integer values and not reporting errors (0 is the fall-back for errors) */
 #define bma_njGetShort(pNode, pPath) ((short)bma_njGetInt_ext((pNode), (pPath), SHRT_MIN, SHRT_MAX, 0, NULL))
@@ -260,7 +260,7 @@ bma_intmax_t bma_njGetInt_ext(bma_NjNode *pNode, const char *pPath, bma_intmax_t
 #endif
 
 /*! \brief See bma_njGet but specialized for unsigned integer values. */
-bma_uintmax_t bma_njGetUint_ext(bma_NjNode *pNode, const char *pPath, bma_uintmax_t minValue, bma_uintmax_t maxValue, bma_uintmax_t defaultWhenNotFound, bma_bool_t *pOptOutSuccess);
+BMA_DEF bma_uintmax_t bma_njGetUint_ext(bma_NjNode *pNode, const char *pPath, bma_uintmax_t minValue, bma_uintmax_t maxValue, bma_uintmax_t defaultWhenNotFound, bma_bool_t *pOptOutSuccess);
 
 /*! \brief See bma_njGetUintExt but specialized for unsigned short integer values and not reporting errors (0 is the fall-back for errors) */
 #define bma_njGetUshort(pNode, pPath) ((unsigned short)bma_njGetUint_ext((pNode), (pPath), 0, USHRT_MAX, 0, NULL))
@@ -276,7 +276,7 @@ bma_uintmax_t bma_njGetUint_ext(bma_NjNode *pNode, const char *pPath, bma_uintma
 #endif
 
 /*! \brief See bma_njGet but specialized for floating point values. */
-double bma_njGetDouble_ext(bma_NjNode *pNode, const char *pPath, double minValue, double maxValue, double defaultWhenNotFound, bma_bool_t *pOptOutSuccess);
+BMA_DEF double bma_njGetDouble_ext(bma_NjNode *pNode, const char *pPath, double minValue, double maxValue, double defaultWhenNotFound, bma_bool_t *pOptOutSuccess);
 
 /*! \brief See bma_njGetDoubleExt but specialized for float values and not reporting errors (0.0 is the fall-back for errors) */
 #define bma_njGetFloat(pNode, pPath) ((float)bma_njGetDouble_ext((pNode), (pPath), -FLT_MAX, FLT_MAX, 0.0, NULL))
@@ -285,20 +285,20 @@ double bma_njGetDouble_ext(bma_NjNode *pNode, const char *pPath, double minValue
 #define bma_njGetDouble(pNode, pPath) bma_njGetDouble_ext((pNode), (pPath), -DBL_MAX, DBL_MAX, 0.0, NULL)
 
 /*! \brief See bma_njGet but specialized for string values. Strings are appended into the passed string builder. */
-bma_bool_t bma_njGetString_ext(bma_StrBldr *pDst, bma_NjNode *pNode, const char *pPath, const char *pDefaultWhenNotFound);
+BMA_DEF bma_bool_t bma_njGetString_ext(bma_StrBldr *pDst, bma_NjNode *pNode, const char *pPath, const char *pDefaultWhenNotFound);
 
 /*! \brief See bma_njGetStringExt but using an empty string as the default when the node isn't found */
 #define bma_njGetString(pDst, pNode, pPath) bma_njGetString_ext((pDst), (pNode), (pPath), "")
 
 /*! \brief Converts a tree of nodes into its string representation, eiter JSON or NJ dialect */
-void bma_njToStr_ext(bma_StrBldr *pDst, bma_NjNode *pNode, bma_NjDialect dialect, bma_bool_t pretty, const char *pIndent);
+BMA_DEF void bma_njToStr_ext(bma_StrBldr *pDst, bma_NjNode *pNode, bma_NjDialect dialect, bma_bool_t pretty, const char *pIndent);
 
 /*! \brief See bma_njToStrExt but using default parameters: Using JSON, pretty-printed with tab character as indentation */
 #define bma_njToStr(pDst, pNode) bma_njToStr_ext((pDst), (pNode), BMA_NJ_DIALECT_JSON, BMA_TRUE, "\t")
 
 typedef bma_bool_t (*bma_njArrEach_t)(bma_NjNode *pArrElem, void *pUserData);
 
-bma_bool_t bma_njArrEach(bma_NjNode *pArrNode, bma_njArrEach_t pCb, void *pUserData);
+BMA_DEF bma_bool_t bma_njArrEach(bma_NjNode *pArrNode, bma_njArrEach_t pCb, void *pUserData);
 
 #ifdef __cplusplus
 	} /* extern "C" */
@@ -334,7 +334,7 @@ bma_bool_t bma_njArrEach(bma_NjNode *pArrNode, bma_njArrEach_t pCb, void *pUserD
 		if ((pBool) != NULL) *pBool = BMA_FALSE; \
 	} while(0)
 
-void bma_njNodePtrDtor(void *ppNode, bma_IMemAlloc *pAlloc) {
+BMA_DEF void bma_njNodePtrDtor(void *ppNode, bma_IMemAlloc *pAlloc) {
 	(void)pAlloc; /* a node has its own one */
 	if (ppNode != NULL) {
 		bma_NjNode* p = *(bma_NjNode**)ppNode;
@@ -342,7 +342,7 @@ void bma_njNodePtrDtor(void *ppNode, bma_IMemAlloc *pAlloc) {
 	}
 }
 
-bma_NjNode *bma_njNew_ext(bma_IMemAlloc *pAlloc) {
+BMA_DEF bma_NjNode *bma_njNew_ext(bma_IMemAlloc *pAlloc) {
 	bma_NjNode *p;
 	bma_assert(pAlloc != NULL);
 	p = bma_malloc_d_ext(pAlloc, bma_NjNode);
@@ -351,41 +351,41 @@ bma_NjNode *bma_njNew_ext(bma_IMemAlloc *pAlloc) {
 	return p;
 }
 
-bma_NjNode *bma_njNewNull_ext(bma_IMemAlloc *pAlloc) {
+BMA_DEF bma_NjNode *bma_njNewNull_ext(bma_IMemAlloc *pAlloc) {
 	bma_NjNode *p = bma_njNew_ext(pAlloc);
 	p->type = BMA_NJ_NODE_TYPE_NULL;
 	return p;
 }
 
-bma_NjNode *bma_njNewBool_ext(bma_bool_t value, bma_IMemAlloc *pAlloc) {
+BMA_DEF bma_NjNode *bma_njNewBool_ext(bma_bool_t value, bma_IMemAlloc *pAlloc) {
 	bma_NjNode *p = bma_njNew_ext(pAlloc);
 	p->type = BMA_NJ_NODE_TYPE_BOOL;
 	p->value.b = value;
 	return p;
 }
 
-bma_NjNode *bma_njNewSigned_ext(bma_intmax_t value, bma_IMemAlloc *pAlloc) {
+BMA_DEF bma_NjNode *bma_njNewSigned_ext(bma_intmax_t value, bma_IMemAlloc *pAlloc) {
 	bma_NjNode *p = bma_njNew_ext(pAlloc);
 	p->type = BMA_NJ_NODE_TYPE_SGND;
 	p->value.si = value;
 	return p;
 }
 
-bma_NjNode *bma_njNewUnsigned_ext(bma_uintmax_t value, bma_IMemAlloc *pAlloc) {
+BMA_DEF bma_NjNode *bma_njNewUnsigned_ext(bma_uintmax_t value, bma_IMemAlloc *pAlloc) {
 	bma_NjNode *p = bma_njNew_ext(pAlloc);
 	p->type = BMA_NJ_NODE_TYPE_UNSGND;
 	p->value.ui = value;
 	return p;
 }
 
-bma_NjNode *bma_njNewDouble_ext(double value, bma_IMemAlloc *pAlloc) {
+BMA_DEF bma_NjNode *bma_njNewDouble_ext(double value, bma_IMemAlloc *pAlloc) {
 	bma_NjNode *p = bma_njNew_ext(pAlloc);
 	p->type = BMA_NJ_NODE_TYPE_DBL;
 	p->value.d = value;
 	return p;
 }
 
-bma_NjNode *bma_njNewStr_ext(const char *pValue, bma_bool_t xferOwnership, bma_IMemAlloc *pAlloc) {
+BMA_DEF bma_NjNode *bma_njNewStr_ext(const char *pValue, bma_bool_t xferOwnership, bma_IMemAlloc *pAlloc) {
 	bma_NjNode *p = bma_njNew_ext(pAlloc);
 	p->type = BMA_NJ_NODE_TYPE_STR;
 	if (xferOwnership) {
@@ -397,28 +397,28 @@ bma_NjNode *bma_njNewStr_ext(const char *pValue, bma_bool_t xferOwnership, bma_I
 	return p;
 }
 
-bma_NjNode *bma_njNewStrWithLen_ext(const char *pValue, size_t valueLen, bma_IMemAlloc *pAlloc) {
+BMA_DEF bma_NjNode *bma_njNewStrWithLen_ext(const char *pValue, size_t valueLen, bma_IMemAlloc *pAlloc) {
 	bma_NjNode *p = bma_njNew_ext(pAlloc);
 	p->type = BMA_NJ_NODE_TYPE_STR;
 	p->value.p = bma_strndup_ext(pValue, valueLen, pAlloc);
 	return p;
 }
 
-bma_NjNode *bma_njNewArr_ext(bma_IMemAlloc *pAlloc) {
+BMA_DEF bma_NjNode *bma_njNewArr_ext(bma_IMemAlloc *pAlloc) {
 	bma_NjNode *p = bma_njNew_ext(pAlloc);
 	p->type = BMA_NJ_NODE_TYPE_ARR;
 	bma_NjNodePtrVec_ctor_ext(&p->value.v, pAlloc);
 	return p;
 }
 
-void bma_njArrAppnd(bma_NjNode *pNode, bma_NjNode *pArrayElement) {
+BMA_DEF void bma_njArrAppnd(bma_NjNode *pNode, bma_NjNode *pArrayElement) {
 	bma_assert(pNode != NULL);
 	bma_assert(pArrayElement != NULL);
 	bma_assert(pNode->type == BMA_NJ_NODE_TYPE_ARR);
 	bma_NjNodePtrVec_appnd(&pNode->value.v, &pArrayElement);
 }
 
-void bma_njObjAppnd(bma_NjNode* pNode, bma_NjNode *pKey, bma_NjNode *pValue) {
+BMA_DEF void bma_njObjAppnd(bma_NjNode* pNode, bma_NjNode *pKey, bma_NjNode *pValue) {
 	bma_assert(pNode != NULL);
 	bma_assert(pKey != NULL);
 	bma_assert(pValue != NULL);
@@ -431,14 +431,14 @@ void bma_njObjAppnd(bma_NjNode* pNode, bma_NjNode *pKey, bma_NjNode *pValue) {
 	bma_NjNodePtrVec_appnd(&pNode->value.v, &pKey);
 }
 
-bma_NjNode *bma_njNewObj_ext(bma_IMemAlloc *pAlloc) {
+BMA_DEF bma_NjNode *bma_njNewObj_ext(bma_IMemAlloc *pAlloc) {
 	bma_NjNode *p = bma_njNew_ext(pAlloc);
 	p->type = BMA_NJ_NODE_TYPE_OBJ;
 	bma_NjNodePtrVec_ctor_ext(&p->value.v, pAlloc);
 	return p;
 }
 
-void bma_njDelete(bma_NjNode *pNode) {
+BMA_DEF void bma_njDelete(bma_NjNode *pNode) {
 	if (pNode == NULL) {
 		return;
 	}
@@ -915,13 +915,13 @@ bma_NjNode *bma_njParseVal(bma_NjParseSrc *pStrWithLen,
 	}
 }
 
-bma_NjNode *bma_njParseExt(bma_NjParseSrc *pStrWithLen,
+BMA_DEF bma_NjNode *bma_njParseExt(bma_NjParseSrc *pStrWithLen,
                                    bma_StrBldr *pErrFormatter,
                                    bma_IMemAlloc *pAlloc) {
 	return bma_njParseVal(pStrWithLen, pErrFormatter, pAlloc, 0u);
 }
 
-bma_NjNode *bma_njParseRoot(bma_NjParseSrc *pStrWithLen,
+BMA_DEF bma_NjNode *bma_njParseRoot(bma_NjParseSrc *pStrWithLen,
                                     bma_StrBldr *pErrFormatter,
                                     bma_IMemAlloc *pAlloc) {
 	bma_NjNode *pNode = bma_njParseExt(pStrWithLen, pErrFormatter, pAlloc);
@@ -938,7 +938,7 @@ bma_NjNode *bma_njParseRoot(bma_NjParseSrc *pStrWithLen,
 	return pNode;
 }
 
-bma_NjNode *bma_njParseMem(const void *pMem, size_t len) {
+BMA_DEF bma_NjNode *bma_njParseMem(const void *pMem, size_t len) {
 	bma_NjParseSrc strWithLen;
 	strWithLen.pBegin = (const char*)pMem;
 	strWithLen.pStr = (const char*)pMem;
@@ -946,7 +946,7 @@ bma_NjNode *bma_njParseMem(const void *pMem, size_t len) {
 	return bma_njParseRoot(&strWithLen, NULL, bma_getDfltMemAlloc());
 }
 
-bma_NjNode *bma_njParse(const char *pStr) {
+BMA_DEF bma_NjNode *bma_njParse(const char *pStr) {
 	bma_NjParseSrc strWithLen;
 	strWithLen.pBegin = pStr;
 	strWithLen.pStr = pStr;
@@ -954,7 +954,7 @@ bma_NjNode *bma_njParse(const char *pStr) {
 	return bma_njParseRoot(&strWithLen, NULL, bma_getDfltMemAlloc());
 }
 
-bma_NjNode *bma_njGet(bma_NjNode *pNode, const char *pPath) {
+BMA_DEF bma_NjNode *bma_njGet(bma_NjNode *pNode, const char *pPath) {
 	size_t pathLen;
 	bma_assert(pNode != NULL);
 	bma_assert(pPath != NULL);
@@ -1025,7 +1025,7 @@ bma_NjNode *bma_njGet(bma_NjNode *pNode, const char *pPath) {
 	return pNode;
 }
 
-bma_bool_t bma_njGetBool_ext(bma_NjNode *pNode, const char *pPath, bma_bool_t defaultWhenNotFound, bma_bool_t *pOptOutSuccess) {
+BMA_DEF bma_bool_t bma_njGetBool_ext(bma_NjNode *pNode, const char *pPath, bma_bool_t defaultWhenNotFound, bma_bool_t *pOptOutSuccess) {
 	bma_NjNode *pSubNode;
 	bma_assert(pNode != NULL);
 	bma_njSetFalse(pOptOutSuccess);
@@ -1040,7 +1040,7 @@ bma_bool_t bma_njGetBool_ext(bma_NjNode *pNode, const char *pPath, bma_bool_t de
 	return pSubNode->value.b;
 }
 
-bma_intmax_t bma_njGetInt_ext(bma_NjNode *pNode, const char *pPath, bma_intmax_t minValue, bma_intmax_t maxValue, bma_intmax_t defaultWhenNotFound, bma_bool_t *pOptOutSuccess) {
+BMA_DEF bma_intmax_t bma_njGetInt_ext(bma_NjNode *pNode, const char *pPath, bma_intmax_t minValue, bma_intmax_t maxValue, bma_intmax_t defaultWhenNotFound, bma_bool_t *pOptOutSuccess) {
 	bma_NjNode *pSubNode;
 	bma_intmax_t result;
 	bma_assert(pNode != NULL);
@@ -1070,7 +1070,7 @@ bma_intmax_t bma_njGetInt_ext(bma_NjNode *pNode, const char *pPath, bma_intmax_t
 	return result;
 }
 
-bma_uintmax_t bma_njGetUint_ext(bma_NjNode *pNode, const char *pPath, bma_uintmax_t minValue, bma_uintmax_t maxValue, bma_uintmax_t defaultWhenNotFound, bma_bool_t *pOptOutSuccess) {
+BMA_DEF bma_uintmax_t bma_njGetUint_ext(bma_NjNode *pNode, const char *pPath, bma_uintmax_t minValue, bma_uintmax_t maxValue, bma_uintmax_t defaultWhenNotFound, bma_bool_t *pOptOutSuccess) {
 	bma_NjNode *pSubNode;
 	bma_uintmax_t result;
 	bma_assert(pNode != NULL);
@@ -1104,7 +1104,7 @@ bma_uintmax_t bma_njGetUint_ext(bma_NjNode *pNode, const char *pPath, bma_uintma
 	return result;
 }
 
-double bma_njGetDouble_ext(bma_NjNode *pNode, const char *pPath, double minValue, double maxValue, double defaultWhenNotFound, bma_bool_t *pOptOutSuccess) {
+BMA_DEF double bma_njGetDouble_ext(bma_NjNode *pNode, const char *pPath, double minValue, double maxValue, double defaultWhenNotFound, bma_bool_t *pOptOutSuccess) {
 	bma_NjNode *pSubNode;
 	double result;
 	bma_assert(pNode != NULL);
@@ -1137,7 +1137,7 @@ double bma_njGetDouble_ext(bma_NjNode *pNode, const char *pPath, double minValue
 	return result;
 }
 
-bma_bool_t bma_njGetString_ext(bma_StrBldr *pDst, bma_NjNode *pNode, const char *pPath, const char *pDefaultWhenNotFound) {
+BMA_DEF bma_bool_t bma_njGetString_ext(bma_StrBldr *pDst, bma_NjNode *pNode, const char *pPath, const char *pDefaultWhenNotFound) {
 	bma_NjNode *pSubNode;
 	bma_assert(pDst != NULL);
 	bma_assert(pNode != NULL);
@@ -1333,7 +1333,7 @@ void bma_njToStr_impl(bma_StrBldr *pDst, bma_NjNode *pNode, bma_NjDialect dialec
 	}
 }
 
-void bma_njToStr_ext(bma_StrBldr *pDst, bma_NjNode *pNode, bma_NjDialect dialect, bma_bool_t pretty, const char *pIndent) {
+BMA_DEF void bma_njToStr_ext(bma_StrBldr *pDst, bma_NjNode *pNode, bma_NjDialect dialect, bma_bool_t pretty, const char *pIndent) {
 	bma_assert(pDst != NULL);
 	bma_assert(pNode != NULL);
 	bma_assert(pIndent != NULL);
@@ -1343,7 +1343,7 @@ void bma_njToStr_ext(bma_StrBldr *pDst, bma_NjNode *pNode, bma_NjDialect dialect
 	}
 }
 
-bma_bool_t bma_njArrEach(bma_NjNode *pArrNode, bma_njArrEach_t pCb, void *pUserData) {
+BMA_DEF bma_bool_t bma_njArrEach(bma_NjNode *pArrNode, bma_njArrEach_t pCb, void *pUserData) {
 	size_t i, sz;
 	bma_NjNodePtrVec *p;
 	bma_assert(pArrNode != NULL);

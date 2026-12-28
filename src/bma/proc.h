@@ -65,13 +65,16 @@ typedef struct bma_Env {
 	#define BMA_ENV_VAL_SEP ":"
 #endif
 
-void bma_Env_ctor(bma_Env *pEnv);
-void bma_Env_dtor(bma_Env *pEnv, bma_IMemAlloc *pAlloc);
-void bma_Env_rdFrmOs(bma_Env *pEnv);
-void bma_Env_get(bma_Env *pEnvVars, const char *pName, bma_StrBldr *pOutValue);
-void bma_Env_set(bma_Env *pEnvVars, const char *pName, const char *pValue);
+BMA_DEF void bma_Env_ctor(bma_Env *pEnv);
+BMA_DEF void bma_Env_dtor(bma_Env *pEnv, bma_IMemAlloc *pAlloc);
+BMA_DEF void bma_Env_rdFrmOs(bma_Env *pEnv);
+BMA_DEF void bma_Env_get(bma_Env *pEnvVars, const char *pName, bma_StrBldr *pOutValue);
+BMA_DEF void bma_Env_set(bma_Env *pEnvVars, const char *pName, const char *pValue);
+#if BMA_IS_POSIX
+BMA_DEF bma_bool_t bma_lkupExeUsngPth(const char *pExe, bma_StrBldr *pOut);
+#endif
 /* Joins the existing value (if any) and pValue with ';'(Win)/':'(POSIX) and stores the result */
-void bma_EnvVars_jn(bma_Env *pEnv, const char *pName, const char *pValue, bma_bool_t prepend);
+BMA_DEF void bma_EnvVars_jn(bma_Env *pEnv, const char *pName, const char *pValue, bma_bool_t prepend);
 #define bma_EnvVars_prpnd(pEnv, pName, pValue) bma_EnvVars_jn(pEnv, pName, pValue, BMA_TRUE)
 #define bma_EnvVars_appnd(pEnv, pName, pValue) bma_EnvVars_jn(pEnv, pName, pValue, BMA_FALSE)
 
@@ -90,13 +93,15 @@ The function blocks until the sub process is terminated.
        On POSIX, captured bytes are forwarded unchanged; the command is expected to emit UTF-8.
        On Windows, captured bytes are assumed to be in the current code page and are converted to UTF-8.
        Also, on Windows, any CRLF sequence is converted to LF to match the C programming language better.
-\param pEnv If passed, the new command is executed with that set of environment variables. If NULL, the
-       environment of the parent (current process) is used. Searching for the command though is not done with
-       the passed environment but always using the PATH of the current running process, so pEnv is only used
-       after the executable had been resolved and the process is started.
+\param pEnv If passed, the new command is executed with that set of environment variables and its PATH is
+       used for executable lookup. If NULL, the environment of the parent process is used.
 \return BMA_TRUE when the command was executed and terminated, BMA_FALSE when the command
 */
-bma_bool_t bma_runCmd_ext(const char *pCmd, int *pExitCode, bma_StrBldr *pOut, bma_Env *pEnv);
+BMA_DEF bma_bool_t bma_runCmd_ext(const char *pCmd, int *pExitCode, bma_StrBldr *pOut, bma_Env *pEnv);
+BMA_DEF bma_bool_t bma_runCmdUtf8_ext(const char *pCmd, int *pExitCode, bma_StrBldr *pOut, bma_Env *pEnv);
+#if BMA_IS_WINDOWS
+BMA_DEF bma_bool_t bma_runCmdUtf16_ext(const char *pCmd, int *pExitCode, bma_StrBldr *pOut, bma_Env *pEnv);
+#endif
 
 /*!
 \brief Simplified version without modified environment variables
@@ -104,7 +109,7 @@ bma_bool_t bma_runCmd_ext(const char *pCmd, int *pExitCode, bma_StrBldr *pOut, b
 #define bma_runCmd(pCmd, pExitCode, pOut) bma_runCmd_ext(pCmd, pExitCode, pOut, NULL)
 
 /*! \brief Appends one escaped argument for bma_runCmd. */
-void bma_procAppndArg(bma_StrBldr *pDst, const char *pArg);
+BMA_DEF void bma_procAppndArg(bma_StrBldr *pDst, const char *pArg);
 
 #ifdef __cplusplus
 	} /* extern "C" */
@@ -114,7 +119,7 @@ void bma_procAppndArg(bma_StrBldr *pDst, const char *pArg);
 
 #include <string.h>
 
-void bma_procAppndArg(bma_StrBldr *pDst, const char *pArg) {
+BMA_DEF void bma_procAppndArg(bma_StrBldr *pDst, const char *pArg) {
 	size_t i;
 	bma_assert(pDst != NULL);
 	bma_assert(pArg != NULL);
@@ -374,7 +379,7 @@ static bma_bool_t bma_proc_isExecutableFile(const char *pPath) {
 	return (stat(pPath, &st) == 0) && S_ISREG(st.st_mode) && (access(pPath, X_OK) == 0);
 }
 
-bma_bool_t bma_lkupExeUsngPth(const char *pExe, bma_StrBldr *pOut) {
+bma_bool_t bma_procLkupExe(const char *pExe, const char *pSearchPath, bma_StrBldr *pOut) {
 	const char *p, *pPath;
 	const char *pCandidate;
 	bma_StrBldr pthBldr, cwd, absPath;
@@ -389,7 +394,7 @@ bma_bool_t bma_lkupExeUsngPth(const char *pExe, bma_StrBldr *pOut) {
 		bma_StrBldr_appndStr(&pthBldr, pExe);
 	}
 	else {
-		pPath = getenv("PATH");
+		pPath = pSearchPath;
 		if (pPath == NULL) {
 			goto out;
 		}
@@ -448,9 +453,13 @@ out:
 	return result;
 }
 
+BMA_DEF bma_bool_t bma_lkupExeUsngPth(const char *pExe, bma_StrBldr *pOut) {
+	return bma_procLkupExe(pExe, getenv("PATH"), pOut);
+}
+
 #endif /* BMA_IS_... */
 
-void bma_Env_ctor(bma_Env *pEnv) {
+BMA_DEF void bma_Env_ctor(bma_Env *pEnv) {
 #if BMA_IS_WINDOWS
 	bma_assert(pEnv != NULL);
 	pEnv->pEnvBlock = BMA_ENV_NULLSTR;
@@ -462,7 +471,7 @@ void bma_Env_ctor(bma_Env *pEnv) {
 #endif
 }
 
-void bma_Env_dtor(bma_Env *pEnv, bma_IMemAlloc *pAlloc_) {
+BMA_DEF void bma_Env_dtor(bma_Env *pEnv, bma_IMemAlloc *pAlloc_) {
 #if BMA_IS_WINDOWS
 	bma_IMemAlloc *pAlloc;
 	bma_assert(pEnv != NULL);
@@ -491,7 +500,7 @@ void bma_Env_dtor(bma_Env *pEnv, bma_IMemAlloc *pAlloc_) {
 #endif
 }
 
-void bma_Env_rdFrmOs(bma_Env *pEnv) {
+BMA_DEF void bma_Env_rdFrmOs(bma_Env *pEnv) {
 #if BMA_IS_WINDOWS
 	bma_IMemAlloc *pAlloc;
 	const wchar_t *pCurr, *p;
@@ -504,6 +513,7 @@ void bma_Env_rdFrmOs(bma_Env *pEnv) {
 	bma_Env_ensureCap(pEnv, len + 1U);
 	memcpy(pEnv->pEnvBlock, pCurr, (len + 1U) * sizeof(wchar_t));
 	pEnv->sz = len;
+	FreeEnvironmentStringsW((wchar_t*)pCurr);
 #elif BMA_IS_POSIX
 	bma_IMemAlloc *pAlloc;
 	char **p;
@@ -532,7 +542,7 @@ void bma_Env_rdFrmOs(bma_Env *pEnv) {
 #endif
 }
 
-void bma_Env_get(bma_Env *pEnv, const char *pName, bma_StrBldr *pOutValue) {
+BMA_DEF void bma_Env_get(bma_Env *pEnv, const char *pName, bma_StrBldr *pOutValue) {
 #if BMA_IS_WINDOWS
 	wchar_t *pWideName, *p;
 	size_t wideNameLen;
@@ -578,7 +588,7 @@ out:
 #endif
 }
 
-void bma_Env_set(bma_Env *pEnv, const char *pName, const char *pValue) {
+BMA_DEF void bma_Env_set(bma_Env *pEnv, const char *pName, const char *pValue) {
 #if BMA_IS_WINDOWS
 	wchar_t *pWideName, *p;
 	wchar_t *pWideNewVal;
@@ -692,7 +702,7 @@ out:
 }
 
 /* Joins the existing value (if any) and pValue with ';' and stores the result */
-void bma_EnvVars_jn(bma_Env *pEnv, const char *pName, const char *pValue, bma_bool_t prepend) {
+BMA_DEF void bma_EnvVars_jn(bma_Env *pEnv, const char *pName, const char *pValue, bma_bool_t prepend) {
 	bma_StrBldr joined, old;
 	bma_assert(pEnv != NULL);
 	bma_StrBldr_ctor(&old);
@@ -711,7 +721,7 @@ void bma_EnvVars_jn(bma_Env *pEnv, const char *pName, const char *pValue, bma_bo
 	bma_StrBldr_dtor(&old, NULL);
 }
 
-bma_bool_t bma_runCmd_ext(const char *pCmd, int *pExitCode, bma_StrBldr *pOut, bma_Env *pEnv) {
+bma_bool_t bma_runCmdEncoded(const char *pCmd, int *pExitCode, bma_StrBldr *pOut, bma_Env *pEnv, int outputEncoding) {
 #if BMA_IS_WINDOWS
 	bma_bool_t result = BMA_FALSE;
 	SECURITY_ATTRIBUTES sa;
@@ -724,6 +734,8 @@ bma_bool_t bma_runCmd_ext(const char *pCmd, int *pExitCode, bma_StrBldr *pOut, b
 	wchar_t *pWide = NULL;
 	wchar_t* pApplNm = NULL;
 	wchar_t* pAppPth = NULL;
+	wchar_t* pSearchPath = NULL;
+	bma_StrBldr pathValue;
 	bma_IMemAlloc *pAlloc = bma_StrBldr_getAlloc(pOut);
 	bma_StrBldr raw;
 	bma_assert(pCmd != NULL);
@@ -731,6 +743,7 @@ bma_bool_t bma_runCmd_ext(const char *pCmd, int *pExitCode, bma_StrBldr *pOut, b
 	bma_assert(pOut != NULL);
 	bma_assert(pAlloc != NULL);
 	bma_StrBldr_ctor_ext(&raw, pAlloc);
+	bma_StrBldr_ctor(&pathValue);
 	*pExitCode = 0;
 	memset(&sa, 0, sizeof(sa));
 	memset(&si, 0, sizeof(si));
@@ -750,8 +763,7 @@ bma_bool_t bma_runCmd_ext(const char *pCmd, int *pExitCode, bma_StrBldr *pOut, b
 	si.hStdError = hWrite;
 	si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
 	pWcmdLn = bma_strWdup_ext(pCmd, pAlloc);
-	/* Look-up executable manually because when passing a custom
-	   environment to CreateProcessW(), it doesn't search the PATH. */
+	/* CreateProcessW does not search the supplied child environment. */
 	if (pWcmdLn[0] == L'"') {
 		wchar_t *pEnd;
 		size_t appNmLen;
@@ -778,12 +790,16 @@ bma_bool_t bma_runCmd_ext(const char *pCmd, int *pExitCode, bma_StrBldr *pOut, b
 		memcpy(pApplNm, pWcmdLn, appNmLen*sizeof(wchar_t));
 		pApplNm[appNmLen] = L'\0';
 	}
-	needed = SearchPathW(NULL, pApplNm, L".exe", 0, NULL, NULL);
+	if (pEnv != NULL) {
+		bma_Env_get(pEnv, "PATH", &pathValue);
+		pSearchPath = bma_strWdup(bma_StrBldr_getStr(&pathValue));
+	}
+	needed = SearchPathW(pSearchPath, pApplNm, L".exe", 0, NULL, NULL);
 	if (needed == 0) {
 		goto out;
 	}
 	pAppPth = (*pAlloc->pRllc)(pAlloc, NULL, needed * sizeof(wchar_t), NULL);
-	(void)SearchPathW(NULL, pApplNm, L".exe", needed, pAppPth, NULL);
+	(void)SearchPathW(pSearchPath, pApplNm, L".exe", needed, pAppPth, NULL);
 	if (!CreateProcessW(pAppPth,
 	                    pWcmdLn,
 	                    NULL,
@@ -813,7 +829,7 @@ bma_bool_t bma_runCmd_ext(const char *pCmd, int *pExitCode, bma_StrBldr *pOut, b
 		}
 		else {
 			bma_StrBldr_rsz(&raw, oldSz);
-			bma_StrBldr_rplc(&raw, "\r\n", "\n");
+			if (outputEncoding != 2) bma_StrBldr_rplc(&raw, "\r\n", "\n");
 			break;
 		}
 	}
@@ -824,10 +840,28 @@ bma_bool_t bma_runCmd_ext(const char *pCmd, int *pExitCode, bma_StrBldr *pOut, b
 	CloseHandle(pi.hProcess);
 	if (bma_StrBldr_getSz(&raw) > 0) {
 		UINT cp;
+		if (outputEncoding == 2) {
+			bma_StrBldr converted;
+			size_t bytes = bma_StrBldr_getSz(&raw);
+			const wchar_t *pText;
+			if (bytes % sizeof(wchar_t) != 0U) goto out;
+			pWide = (wchar_t*)(*pAlloc->pRllc)(pAlloc, NULL, bytes + sizeof(wchar_t), NULL);
+			memcpy(pWide, bma_StrBldr_getStr(&raw), bytes);
+			pWide[bytes / sizeof(wchar_t)] = L'\0';
+			pText = pWide[0] == 0xFEFF ? pWide + 1 : pWide;
+			bma_StrBldr_ctor(&converted);
+			bma_StrBldr_appndUtf16(&converted, pText);
+			bma_StrBldr_rplc(&converted, "\r\n", "\n");
+			bma_StrBldr_appndStrN(pOut, bma_StrBldr_getStr(&converted),
+			                      bma_StrBldr_getSz(&converted));
+			bma_StrBldr_dtor(&converted, NULL);
+			result = BMA_TRUE;
+			goto out;
+		}
 		if (bma_StrBldr_getSz(&raw) > (size_t)INT_MAX) {
 			goto out;
 		}
-		cp = GetConsoleOutputCP();
+		cp = outputEncoding == 1 ? CP_UTF8 : GetConsoleOutputCP();
 		if (cp == 0) {
 			/* parent has no console */
 			cp = GetOEMCP();
@@ -855,6 +889,8 @@ out:
 	bma_free_ext(pAlloc, pAppPth);
 	bma_free_ext(pAlloc, pApplNm);
 	bma_free_ext(pAlloc, pWide);
+	bma_free(pSearchPath);
+	bma_StrBldr_dtor(&pathValue, NULL);
 	bma_StrBldr_dtor(&raw, NULL);
 	bma_free_ext(pAlloc, pWcmdLn);
 	if (hRead != NULL) {
@@ -878,18 +914,23 @@ out:
 	int status;
 	char *pBuf;
 	bma_StrBldr exePath;
+	bma_StrBldr pathValue;
+	(void)outputEncoding;
 	bma_assert(pCmd != NULL);
 	bma_assert(pExitCode != NULL);
 	bma_assert(pOut != NULL);
 	*pExitCode = 0;
 	bma_ProcArgVec_ctor_ext(&argv, pAlloc);
 	bma_StrBldr_ctor(&exePath);
+	bma_StrBldr_ctor(&pathValue);
 	pBuf = (char*)(*pAlloc->pRllc)(pAlloc, NULL, BMA_PROC_PIPE_READ_CHUNKS, NULL);
 	if (!bma_proc_parseCmd(pCmd, &argv, &argvStorage, pAlloc)) {
 		goto out;
 	}
-	if (!bma_lkupExeUsngPth(
-		*bma_ProcArgVec_getData(&argv), &exePath)) {
+	if (pEnv != NULL) bma_Env_get(pEnv, "PATH", &pathValue);
+	if (!bma_procLkupExe(*bma_ProcArgVec_getData(&argv),
+	                     pEnv != NULL ? bma_StrBldr_getStr(&pathValue) : getenv("PATH"),
+	                     &exePath)) {
 		goto out;
 	}
 	if (pipe(outPipe) != 0 || pipe(errPipe) != 0) {
@@ -1006,6 +1047,7 @@ out:
 	bma_free_ext(pAlloc, argvStorage);
 	bma_free_ext(pAlloc, pBuf);
 	bma_StrBldr_dtor(&exePath, NULL);
+	bma_StrBldr_dtor(&pathValue, NULL);
 	return result;
 
 #else
@@ -1015,6 +1057,20 @@ out:
 	return BMA_FALSE;
 #endif
 }
+
+BMA_DEF bma_bool_t bma_runCmd_ext(const char *pCmd, int *pExitCode, bma_StrBldr *pOut, bma_Env *pEnv) {
+	return bma_runCmdEncoded(pCmd, pExitCode, pOut, pEnv, 0);
+}
+
+BMA_DEF bma_bool_t bma_runCmdUtf8_ext(const char *pCmd, int *pExitCode, bma_StrBldr *pOut, bma_Env *pEnv) {
+	return bma_runCmdEncoded(pCmd, pExitCode, pOut, pEnv, 1);
+}
+
+#if BMA_IS_WINDOWS
+BMA_DEF bma_bool_t bma_runCmdUtf16_ext(const char *pCmd, int *pExitCode, bma_StrBldr *pOut, bma_Env *pEnv) {
+	return bma_runCmdEncoded(pCmd, pExitCode, pOut, pEnv, 2);
+}
+#endif
 
 #ifdef __cplusplus
 	} /* extern "C" */
@@ -1134,21 +1190,43 @@ void test_lkupExeUsngPth(void) {
 
 void test_runCmdCustomEnv(void) {
 	bma_Env env;
-	bma_StrBldr out;
+	bma_StrBldr out, command;
 	int exitCode = 0;
 	bma_Env_ctor(&env);
 	bma_StrBldr_ctor(&out);
+	bma_StrBldr_ctor(&command);
 #if BMA_IS_WINDOWS
+	{
+		bma_Env current;
+		bma_StrBldr comspec;
+		bma_Env_ctor(&current);
+		bma_StrBldr_ctor(&comspec);
+		bma_Env_rdFrmOs(&current);
+		bma_Env_get(&current, "COMSPEC", &comspec);
+		BMA_EXPECT(bma_StrBldr_getSz(&comspec) != 0U);
+		bma_procAppndArg(&command, bma_StrBldr_getStr(&comspec));
+		bma_StrBldr_appndStr(&command, " /C set");
+		bma_StrBldr_dtor(&comspec, NULL);
+		bma_Env_dtor(&current, NULL);
+	}
 	bma_Env_set(&env, "PATH", "C:\\path\\used\\only\\by\\the\\child");
 #else
+	{
+		bma_StrBldr executable;
+		bma_StrBldr_ctor(&executable);
+		BMA_EXPECT(bma_lkupExeUsngPth("env", &executable));
+		bma_procAppndArg(&command, bma_StrBldr_getStr(&executable));
+		bma_StrBldr_dtor(&executable, NULL);
+	}
 	bma_Env_set(&env, "PATH", "/path/used/only/by/the/child");
 #endif
 	bma_Env_set(&env, "BMA_PROC_TEST_MARKER", "present");
 #if BMA_IS_WINDOWS
-	BMA_EXPECT(bma_runCmd_ext("cmd /C set", &exitCode, &out, &env));
+	BMA_EXPECT(!bma_runCmd_ext("cmd /C set", &exitCode, &out, &env));
 #else
-	BMA_EXPECT(bma_runCmd_ext("env", &exitCode, &out, &env));
+	BMA_EXPECT(!bma_runCmd_ext("env", &exitCode, &out, &env));
 #endif
+	BMA_EXPECT(bma_runCmd_ext(bma_StrBldr_getStr(&command), &exitCode, &out, &env));
 	BMA_EXPECT(exitCode == 0);
 	BMA_EXPECT(strstr(
 		bma_StrBldr_getStr(&out), "BMA_PROC_TEST_MARKER=present") != NULL);
@@ -1159,12 +1237,28 @@ void test_runCmdCustomEnv(void) {
 	BMA_EXPECT(strstr(
 		bma_StrBldr_getStr(&out), "PATH=/path/used/only/by/the/child") != NULL);
 #endif
+	bma_StrBldr_dtor(&command, NULL);
 	bma_StrBldr_dtor(&out, NULL);
 	bma_Env_dtor(&env, NULL);
 }
 
 
 #if BMA_IS_WINDOWS
+void test_runCmdUtf16(void) {
+	bma_Env env;
+	bma_StrBldr out;
+	int exitCode = 0;
+	bma_Env_ctor(&env);
+	bma_Env_rdFrmOs(&env);
+	bma_Env_set(&env, "BMA_UTF16_TEST", "h\xC3\xA4llo");
+	bma_StrBldr_ctor(&out);
+	BMA_EXPECT(bma_runCmdUtf16_ext("cmd.exe /U /C set BMA_UTF16_TEST", &exitCode, &out, &env));
+	BMA_EXPECT(exitCode == 0);
+	BMA_EXPECT(strcmp(bma_StrBldr_getStr(&out), "BMA_UTF16_TEST=h\xC3\xA4llo\n") == 0);
+	bma_StrBldr_dtor(&out, NULL);
+	bma_Env_dtor(&env, NULL);
+}
+
 void test_envWindowsSorted(void) {
 	bma_Env vars;
 	bma_Env_ctor(&vars);
@@ -1317,6 +1411,7 @@ BMA_MAIN(argc, argv) {
 	BMA_TEST(test_runCmdCustomEnv);
 #if BMA_IS_WINDOWS
 	BMA_TEST(test_envWindowsSorted);
+	BMA_TEST(test_runCmdUtf16);
 #endif
 	BMA_TEST(test_echo);
 	BMA_TEST(test_echoNonAscii);

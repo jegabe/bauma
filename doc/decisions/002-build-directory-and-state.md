@@ -29,7 +29,7 @@ leaves invalid or incomplete state, a later build can truncate and rewrite it.
 
 The current implementation reads valid state on each invocation. Missing or
 invalid state triggers a full build. A profile timestamp change also triggers
-a full rebuild. New and changed sources are compiled; removed sources have
+a full rebuild. Environment changes do not trigger a rebuild. New and changed sources are compiled; removed sources have
 their object files removed. Changing `objext` removes objects recorded with
 the previous suffix and triggers a full rebuild. Header changes rebuild every dependent source.
 The executable is relinked when sources or objects change, or when it is

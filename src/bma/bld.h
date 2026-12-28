@@ -1,14 +1,34 @@
-#ifndef BMA_BUILD_H_INCLUDED
-#define BMA_BUILD_H_INCLUDED
+#ifndef BMA_BLD_H_INCLUDED
+#define BMA_BLD_H_INCLUDED
+
+#include "ccal.h"
+
+#ifdef __cplusplus
+	extern "C" {
+#endif
+
+BMA_DEF_VEC(BmaPathVec, char*, &bma_memblck_dtor)
+
+BMA_DEF bma_bool_t bma_bldPathVecAdd(BmaPathVec *pVec, const char *pValue);
+BMA_DEF bma_bool_t bma_bldBuild(const char *pBuildFolder);
+
+#ifdef __cplusplus
+	} /* extern "C" */
+#endif
+
+#if (defined(BMA_BUILD_IMPL) || defined(BMA_IMPL))
 
 #include <stdio.h>
 #include <string.h>
-#include "ccal.h"
 #include "cmdsl.h"
 #include "fs.h"
 #include "nj.h"
 #include "proc.h"
 #include "scninc.h"
+
+#ifdef __cplusplus
+	extern "C" {
+#endif
 
 #define BMA_BLD_FLDR_NAME "build"
 #define BMA_BLDINFO_FL_NAME "bld_info.nj"
@@ -62,7 +82,6 @@ void bma_bldHdrDepDtor(BmaHdrDep *pSelf, bma_IMemAlloc *pAlloc);
 void bma_bldUnresolvedDtor(BmaUnresolved *pSelf, bma_IMemAlloc *pAlloc);
 BMA_DEF_VEC(BmaHdrDepVec, BmaHdrDep, (bma_dtor_t)&bma_bldHdrDepDtor)
 BMA_DEF_VEC(BmaUnresolvedVec, BmaUnresolved, (bma_dtor_t)&bma_bldUnresolvedDtor)
-BMA_DEF_VEC(BmaPathVec, char*, &bma_memblck_dtor)
 
 typedef struct BmaBldScanCtx {
 	const char *pSource;
@@ -121,7 +140,7 @@ bma_bool_t bma_bldSetContains(bma_FlNmSet *pSet, const char *pValue) {
 	return bma_FlNmSet_cntns(pSet, &pKey);
 }
 
-bma_bool_t bma_bldPathVecAdd(BmaPathVec *pVec, const char *pValue) {
+BMA_DEF bma_bool_t bma_bldPathVecAdd(BmaPathVec *pVec, const char *pValue) {
 	char *pCopy;
 	bma_assert(pVec != NULL);
 	bma_assert(pValue != NULL);
@@ -853,6 +872,33 @@ bma_bool_t bma_bldGnuRspQuote(bma_StrBldr *pDst, bma_Cmdsl *pCmdsl,
 	return BMA_TRUE;
 }
 
+bma_bool_t bma_bldMsvcRspQuote(bma_StrBldr *pDst, bma_Cmdsl *pCmdsl,
+                               void *pUserData, const bma_StrBldr *pParams,
+                               size_t numParams) {
+	const char *p;
+	size_t slashes;
+	(void)pCmdsl;
+	(void)pUserData;
+	if (numParams != 1U) {
+		bma_StrBldr_appndStr(pDst, "rspquote_msvc requires one argument");
+		return BMA_FALSE;
+	}
+	p = bma_StrBldr_getStr(&pParams[0]);
+	bma_StrBldr_appndChr(pDst, '"', 1U);
+	while (*p != '\0') {
+		slashes = 0U;
+		while (*p == '\\') { ++slashes; ++p; }
+		if (*p == '"' || *p == '\0') {
+			bma_StrBldr_appndChr(pDst, '\\', slashes * 2U);
+			if (*p == '"') bma_StrBldr_appndChr(pDst, '\\', 1U);
+		}
+		else bma_StrBldr_appndChr(pDst, '\\', slashes);
+		if (*p != '\0') bma_StrBldr_appndChr(pDst, *p++, 1U);
+	}
+	bma_StrBldr_appndChr(pDst, '"', 1U);
+	return BMA_TRUE;
+}
+
 bma_bool_t bma_bldEvalTemplate(const char *pTemplate, const char *pVarName,
                                 const char *pVarValue, bma_StrBldr *pOut) {
 	bma_bool_t result = BMA_FALSE;
@@ -865,6 +911,11 @@ bma_bool_t bma_bldEvalTemplate(const char *pTemplate, const char *pVarName,
 	func.pFunc = &bma_bldGnuRspQuote;
 	if (!bma_Cmdsl_addFunc(&cmdsl, "rspquote_gnu", &func)) {
 		fprintf(stderr, "Could not register GNU response-file quoting function.\n");
+		goto out;
+	}
+	func.pFunc = &bma_bldMsvcRspQuote;
+	if (!bma_Cmdsl_addFunc(&cmdsl, "rspquote_msvc", &func)) {
+		fprintf(stderr, "Could not register MSVC response-file quoting function.\n");
 		goto out;
 	}
 	if (pVarName != NULL &&
@@ -923,7 +974,7 @@ bma_bool_t bma_bldRunCmd(const char *pTemplate, const char *pSrc,
                           const char *pObj, const char *pExe,
                           const char *pInc, const char *pRsp,
                           const char *pRspArgTemplate,
-                          unsigned int required) {
+                          unsigned int required, bma_Env *pEnv) {
 	bma_bool_t result = BMA_FALSE;
 	bma_Cmdsl cmdsl;
 	bma_CmdslFuncWthUsrData func;
@@ -970,7 +1021,7 @@ bma_bool_t bma_bldRunCmd(const char *pTemplate, const char *pSrc,
 	}
 	printf("%s\n", bma_StrBldr_getStr(&command));
 	fflush(stdout);
-	if (!bma_runCmd(bma_StrBldr_getStr(&command), &exitCode, &output)) {
+	if (!bma_runCmd_ext(bma_StrBldr_getStr(&command), &exitCode, &output, pEnv)) {
 		fprintf(stderr, "Could not run command: %s\n%s",
 		        bma_StrBldr_getStr(&command), bma_StrBldr_getStr(&output));
 		goto out;
@@ -1011,6 +1062,7 @@ bma_bool_t bma_bldWriteResponseFile(bma_NjNode *pProfile,
                                      bma_StrBldr *pRspArgTemplate) {
 	bma_bool_t result = BMA_FALSE;
 	bma_StrBldr objTemplate, content, objectPath, line;
+	bma_NjNode *pEncoding = bma_njGet(pProfile, "rspenc");
 	BmaPathVec paths;
 	size_t i;
 	bma_StrBldr_ctor(&objTemplate);
@@ -1018,6 +1070,13 @@ bma_bool_t bma_bldWriteResponseFile(bma_NjNode *pProfile,
 	bma_StrBldr_ctor(&objectPath);
 	bma_StrBldr_ctor(&line);
 	BmaPathVec_ctor(&paths);
+	if (pEncoding != NULL &&
+	    (pEncoding->type != BMA_NJ_NODE_TYPE_STR ||
+	     (strcmp(pEncoding->value.p, "utf8") != 0 &&
+	      strcmp(pEncoding->value.p, "utf16le") != 0))) {
+		fprintf(stderr, "Profile rspenc must be 'utf8' or 'utf16le'.\n");
+		goto out;
+	}
 	if (!bma_njGetString(pRspArgTemplate, pProfile, "rspargtmplt") ||
 	    !bma_njGetString(&objTemplate, pProfile, "rspobjtmplt") ||
 	    bma_StrBldr_getSz(pRspArgTemplate) == 0U ||
@@ -1039,9 +1098,27 @@ bma_bool_t bma_bldWriteResponseFile(bma_NjNode *pProfile,
 		bma_StrBldr_appndStr(&content, bma_StrBldr_getStr(&line));
 		bma_StrBldr_appndChr(&content, '\n', 1U);
 	}
-	if (!bma_wrtFile(pRspPath,
-	                 bma_StrBldr_getStr(&content),
-	                 bma_StrBldr_getSz(&content))) {
+	if (pEncoding != NULL && strcmp(pEncoding->value.p, "utf16le") == 0) {
+#if BMA_IS_WINDOWS
+		bma_Utf16StrBldr wide;
+		bma_bool_t wrote;
+		bma_Utf16StrBldr_ctor(&wide);
+		bma_Utf16StrBldr_appndUtf16Str(&wide, L"\xFEFF");
+		bma_Utf16StrBldr_appndStr(&wide, bma_StrBldr_getStr(&content));
+		wrote = bma_wrtFile(pRspPath, (const char*)bma_Utf16StrBldr_getUtf16Str(&wide),
+		                    bma_Utf16StrBldr_getSz(&wide) * sizeof(wchar_t));
+		bma_Utf16StrBldr_dtor(&wide, NULL);
+		if (!wrote) {
+			fprintf(stderr, "Could not write response file '%s'.\n", pRspPath);
+			goto out;
+		}
+#else
+		fprintf(stderr, "UTF-16LE response files are currently supported only on Windows.\n");
+		goto out;
+#endif
+	}
+	else if (!bma_wrtFile(pRspPath, bma_StrBldr_getStr(&content),
+	                      bma_StrBldr_getSz(&content))) {
 		fprintf(stderr, "Could not write response file '%s'.\n",
 		        pRspPath);
 		goto out;
@@ -1196,7 +1273,7 @@ bma_bool_t bma_bldCompileSource(const char *pSourceRel,
                                  const char *pCIncludeArgs,
                                  const char *pCxxIncludeArgs,
                                  bma_bool_t hasCIncludeArgs,
-                                 bma_bool_t hasCxxIncludeArgs) {
+                                 bma_bool_t hasCxxIncludeArgs, bma_Env *pEnv) {
 	bma_StrBldr objectDir;
 	bma_bool_t result = BMA_FALSE;
 	bma_bool_t isCSource = bma_bldIsCSource(pSourceRel);
@@ -1218,7 +1295,7 @@ bma_bool_t bma_bldCompileSource(const char *pSourceRel,
 	if (!bma_bldRunCmd(pCompiler, pSourceAbs, pObject, NULL,
 	                    hasIncludeArgs ? pIncludeArgs : NULL, NULL, NULL,
 	                    BMA_BLD_ARG_SRC | BMA_BLD_ARG_OBJ |
-	                    (hasIncludeArgs ? BMA_BLD_ARG_INCS : 0U))) goto out;
+	                    (hasIncludeArgs ? BMA_BLD_ARG_INCS : 0U), pEnv)) goto out;
 	if (!bma_isFile(pObject)) {
 		fprintf(stderr, "Compiler did not produce '%s'.\n", pObject);
 		goto out;
@@ -1227,6 +1304,29 @@ bma_bool_t bma_bldCompileSource(const char *pSourceRel,
 out:
 	bma_StrBldr_dtor(&objectDir, NULL);
 	return result;
+}
+
+bma_bool_t bma_bldReadEnv(bma_NjNode *pProfile, bma_Env *pEnv, bma_bool_t *pHasEnv) {
+	bma_NjNode *pVars = bma_njGet(pProfile, "env");
+	size_t i;
+	*pHasEnv = BMA_FALSE;
+	if (pVars == NULL) return BMA_TRUE;
+	if (pVars->type != BMA_NJ_NODE_TYPE_OBJ) {
+		fprintf(stderr, "Profile env must be an object of string values.\n");
+		return BMA_FALSE;
+	}
+	for (i = 0; i < bma_NjNodePtrVec_getSz(&pVars->value.v); ++i) {
+		bma_NjNode *pKey = *bma_NjNodePtrVec_at(&pVars->value.v, i);
+		if (pKey->type != BMA_NJ_NODE_TYPE_STR || pKey->value.p[0] == '\0' ||
+		    strchr(pKey->value.p, '=') != NULL || pKey->pObjectValue == NULL ||
+		    pKey->pObjectValue->type != BMA_NJ_NODE_TYPE_STR) {
+			fprintf(stderr, "Profile env contains an invalid name or non-string value.\n");
+			return BMA_FALSE;
+		}
+		bma_Env_set(pEnv, pKey->value.p, pKey->pObjectValue->value.p);
+	}
+	*pHasEnv = BMA_TRUE;
+	return BMA_TRUE;
 }
 
 bma_bool_t bma_bldProfileString(bma_StrBldr *pOut, bma_NjNode *pProfile,
@@ -1267,7 +1367,7 @@ bma_bool_t bma_bldProfileSuffix(bma_StrBldr *pOut, bma_NjNode *pProfile,
 	return BMA_TRUE;
 }
 
-bma_bool_t bma_bldBuild(const char *pBuildFolder) {
+BMA_DEF bma_bool_t bma_bldBuild(const char *pBuildFolder) {
 	bma_bool_t result = BMA_FALSE, fullBuild = BMA_TRUE;
 	bma_bool_t stateInvalidated = BMA_FALSE;
 	bma_bool_t isCxxMain = BMA_FALSE;
@@ -1275,6 +1375,8 @@ bma_bool_t bma_bldBuild(const char *pBuildFolder) {
 	bma_bool_t hasCSource = BMA_FALSE, hasCxxSource = BMA_FALSE;
 	bma_bool_t shouldLink = BMA_FALSE;
 	bma_bool_t msvcIncludes = BMA_FALSE;
+	bma_bool_t hasEnv = BMA_FALSE;
+	bma_Env env;
 	bma_StrBldr profilePath, cwd, srcRoot, project, tuple, buildDir, statePath;
 	bma_StrBldr mainSource, mainAbs, exePath, includePath, includeArgC, includeArgCxx;
 	bma_StrBldr cCompiler, cxxCompiler, cLinker, cxxLinker, rspPath, rspArgTemplate;
@@ -1288,6 +1390,8 @@ bma_bool_t bma_bldBuild(const char *pBuildFolder) {
 	bma_NjNode *pProfile = NULL;
 	bma_FlTm profileTime, savedProfileTime;
 	size_t i;
+	bma_Env_ctor(&env);
+	bma_Env_rdFrmOs(&env);
 	bma_StrBldr_ctor(&profilePath);
 	bma_StrBldr_ctor(&cwd);
 	bma_StrBldr_ctor(&srcRoot);
@@ -1338,6 +1442,11 @@ bma_bool_t bma_bldBuild(const char *pBuildFolder) {
 	bma_entrPth(&profilePath, "dflt_dbg_prfl.nj");
 	pProfile = bma_rdNjFile(bma_StrBldr_getStr(&profilePath));
 	if (pProfile == NULL) goto out;
+	if (bma_njGet(pProfile, "rspencoding") != NULL) {
+		fprintf(stderr, "Profile field rspencoding was renamed to rspenc.\n");
+		goto out;
+	}
+	if (!bma_bldReadEnv(pProfile, &env, &hasEnv)) goto out;
 	if (bma_njGet(pProfile, "include_style") != NULL ||
 	    bma_njGet(pProfile, "rsp_arg_template") != NULL ||
 	    bma_njGet(pProfile, "rsp_file") != NULL ||
@@ -1613,7 +1722,8 @@ bma_bool_t bma_bldBuild(const char *pBuildFolder) {
 			                          bma_StrBldr_getStr(&cxxCompiler),
 			                          bma_StrBldr_getStr(&includeArgC),
 			                          bma_StrBldr_getStr(&includeArgCxx),
-			                          hasCIncludeArgs, hasCxxIncludeArgs)) {
+			                          hasCIncludeArgs, hasCxxIncludeArgs,
+			                          hasEnv ? &env : NULL)) {
 				bma_StrBldr_dtor(&objectPath, NULL);
 				bma_StrBldr_dtor(&absSource, NULL);
 				goto out;
@@ -1665,7 +1775,8 @@ bma_bool_t bma_bldBuild(const char *pBuildFolder) {
 		if (!bma_bldRunCmd(pLinker, NULL, NULL, bma_StrBldr_getStr(&exePath),
 		                    NULL, bma_StrBldr_getStr(&rspPath),
 		                    bma_StrBldr_getStr(&rspArgTemplate),
-		                    BMA_BLD_ARG_EXE | BMA_BLD_ARG_RSP)) goto out;
+		                    BMA_BLD_ARG_EXE | BMA_BLD_ARG_RSP,
+		                    hasEnv ? &env : NULL)) goto out;
 		if (!bma_isFile(bma_StrBldr_getStr(&exePath))) {
 			fprintf(stderr, "Linker did not produce '%s'.\n",
 			        bma_StrBldr_getStr(&exePath));
@@ -1682,6 +1793,7 @@ out:
 		fprintf(stderr, "Could not invalidate build state '%s'.\n",
 		        bma_StrBldr_getStr(&statePath));
 	bma_njDelete(pProfile);
+	bma_Env_dtor(&env, NULL);
 	BmaPathVec_dtor(&includeStack, NULL);
 	BmaPathVec_dtor(&cxxUserPaths, NULL);
 	BmaPathVec_dtor(&cUserPaths, NULL);
@@ -1726,4 +1838,10 @@ out:
 	return result;
 }
 
+#ifdef __cplusplus
+	} /* extern "C" */
 #endif
+
+#endif /* BMA_BUILD_IMPL || BMA_IMPL */
+
+#endif /* BMA_BLD_H_INCLUDED */

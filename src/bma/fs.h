@@ -61,42 +61,42 @@ typedef struct bma_FlTm {
 	int msec;
 } bma_FlTm;
 
-void bma_DirEnt_dtor(bma_DirEnt *pSelf, bma_IMemAlloc *pAlloc);
+BMA_DEF void bma_DirEnt_dtor(bma_DirEnt *pSelf, bma_IMemAlloc *pAlloc);
 
 BMA_DEF_HSHST(bma_FlNmSet, char*, &bma_memblck_dtor, &bma_strhash, &bma_streq)
 
 typedef bma_bool_t (*bma_dirEntFltr_t)(const bma_DirEnt *pEnt, void *pOptUsrDta);
 
-FILE *bma_fopen_rd(const char *pPath);
-FILE *bma_fopen_wrt(const char *pPath);
+BMA_DEF FILE *bma_fopen_rd(const char *pPath);
+BMA_DEF FILE *bma_fopen_wrt(const char *pPath);
 
-bma_bool_t bma_rdFile(const char *pPath, bma_StrBldr *pOut);
-bma_bool_t bma_wrtFile(const char *pPath, const char *pData, size_t dataSz);
+BMA_DEF bma_bool_t bma_rdFile(const char *pPath, bma_StrBldr *pOut);
+BMA_DEF bma_bool_t bma_wrtFile(const char *pPath, const char *pData, size_t dataSz);
 
-bma_bool_t bma_getHomeDir(bma_StrBldr* pOut);
-bma_bool_t bma_getCwd(bma_StrBldr* pOut);
-void bma_entrPth(bma_StrBldr *pPath, const char *pSubPth);
-void bma_leavPth(bma_StrBldr *pSubPth);
+BMA_DEF bma_bool_t bma_getHomeDir(bma_StrBldr* pOut);
+BMA_DEF bma_bool_t bma_getCwd(bma_StrBldr* pOut);
+BMA_DEF void bma_entrPth(bma_StrBldr *pPath, const char *pSubPth);
+BMA_DEF void bma_leavPth(bma_StrBldr *pSubPth);
 
-bma_bool_t bma_creatDir(const char *pPath);
-bma_bool_t bma_creatDirs(const char *pPath);
+BMA_DEF bma_bool_t bma_creatDir(const char *pPath);
+BMA_DEF bma_bool_t bma_creatDirs(const char *pPath);
 
 #if BMA_IS_WINDOWS
 
-void bma_entrPthUtf16(bma_Utf16StrBldr* pPath, const char* pSubPth);
-void bma_entrPthToUtf8(bma_StrBldr* pPath, const wchar_t* pSubPth);
-void bma_leavPthUtf16(bma_Utf16StrBldr* pSubPth);
+BMA_DEF void bma_entrPthUtf16(bma_Utf16StrBldr* pPath, const char* pSubPth);
+BMA_DEF void bma_entrPthToUtf8(bma_StrBldr* pPath, const wchar_t* pSubPth);
+BMA_DEF void bma_leavPthUtf16(bma_Utf16StrBldr* pSubPth);
 
 
 #endif
 
-bma_bool_t bma_isFile(const char *pPath);
-bma_bool_t bma_isDir(const char *pPath);
-bma_bool_t bma_getFlTm(const char *pPath, bma_FlTm *pOut);
-bma_bool_t bma_rmFile(const char *pPath);
-bma_bool_t bma_getFullPath(const char *pPath, bma_StrBldr *pOut);
+BMA_DEF bma_bool_t bma_isFile(const char *pPath);
+BMA_DEF bma_bool_t bma_isDir(const char *pPath);
+BMA_DEF bma_bool_t bma_getFlTm(const char *pPath, bma_FlTm *pOut);
+BMA_DEF bma_bool_t bma_rmFile(const char *pPath);
+BMA_DEF bma_bool_t bma_getFullPath(const char *pPath, bma_StrBldr *pOut);
 
-bma_bool_t bma_scnFrFles(const char *pPath, bma_FlNmSet* pOut, bma_bool_t recursive, bma_dirEntFltr_t pFltr, void *pFltrUsrDta);
+BMA_DEF bma_bool_t bma_scnFrFles(const char *pPath, bma_FlNmSet* pOut, bma_bool_t recursive, bma_dirEntFltr_t pFltr, void *pFltrUsrDta);
 
 #ifdef __cplusplus
 	} /* extern "C" */
@@ -121,13 +121,13 @@ bma_bool_t bma_scnFrFles(const char *pPath, bma_FlNmSet* pOut, bma_bool_t recurs
 	extern "C" {
 #endif
 
-void bma_DirEnt_dtor(bma_DirEnt *pSelf, bma_IMemAlloc *pAlloc) {
+BMA_DEF void bma_DirEnt_dtor(bma_DirEnt *pSelf, bma_IMemAlloc *pAlloc) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pAlloc != NULL);
 	bma_free_ext(pAlloc, (void*)pSelf->pName);
 }
 
-FILE *bma_fopen_rd(const char *pPath) {
+BMA_DEF FILE *bma_fopen_rd(const char *pPath) {
 	#if BMA_IS_WINDOWS
 		wchar_t *pWidePath;
 		bma_assert(pPath != NULL);
@@ -145,7 +145,7 @@ FILE *bma_fopen_rd(const char *pPath) {
 	#endif
 }
 
-FILE *bma_fopen_wrt(const char *pPath) {
+BMA_DEF FILE *bma_fopen_wrt(const char *pPath) {
 	#if BMA_IS_WINDOWS
 		wchar_t *pWidePath;
 		bma_assert(pPath != NULL);
@@ -163,7 +163,7 @@ FILE *bma_fopen_wrt(const char *pPath) {
 	#endif
 }
 
-bma_bool_t bma_rdFile(const char *pPath, bma_StrBldr *pOut) {
+BMA_DEF bma_bool_t bma_rdFile(const char *pPath, bma_StrBldr *pOut) {
 	FILE *pFile;
 #if BMA_IS_WINDOWS
 	long long fileSize;
@@ -200,7 +200,7 @@ bma_bool_t bma_rdFile(const char *pPath, bma_StrBldr *pOut) {
 	return BMA_TRUE;
 }
 
-bma_bool_t bma_wrtFile(const char *pPath, const char *pData, size_t dataSz) {
+BMA_DEF bma_bool_t bma_wrtFile(const char *pPath, const char *pData, size_t dataSz) {
 	FILE *pFile;
 	size_t numWritten;
 	bma_assert(pPath != NULL);
@@ -212,7 +212,7 @@ bma_bool_t bma_wrtFile(const char *pPath, const char *pData, size_t dataSz) {
 	return (numWritten == dataSz);
 }
 
-bma_bool_t bma_getHomeDir(bma_StrBldr* pOut) {
+BMA_DEF bma_bool_t bma_getHomeDir(bma_StrBldr* pOut) {
 	#if BMA_IS_WINDOWS
 		DWORD res;
 		size_t i;
@@ -242,7 +242,7 @@ bma_bool_t bma_getHomeDir(bma_StrBldr* pOut) {
 	#endif
 }
 
-bma_bool_t bma_getCwd(bma_StrBldr* pOut) {
+BMA_DEF bma_bool_t bma_getCwd(bma_StrBldr* pOut) {
 	#if BMA_IS_WINDOWS
 		DWORD res;
 		size_t i;
@@ -274,7 +274,7 @@ bma_bool_t bma_getCwd(bma_StrBldr* pOut) {
 	#endif
 }
 
-void bma_entrPth(bma_StrBldr *pPath, const char *pSubPth) {
+BMA_DEF void bma_entrPth(bma_StrBldr *pPath, const char *pSubPth) {
 	bma_assert(pPath != NULL);
 	bma_assert(pSubPth != NULL);
 	if (!bma_StrBldr_endsWth(pPath, BMA_FS_SEP) &&
@@ -285,7 +285,7 @@ void bma_entrPth(bma_StrBldr *pPath, const char *pSubPth) {
 	bma_StrBldr_appndStr(pPath, pSubPth);
 }
 
-void bma_leavPth(bma_StrBldr *pSubPth) {
+BMA_DEF void bma_leavPth(bma_StrBldr *pSubPth) {
 	size_t i;
 	bma_assert(pSubPth != NULL);
 	i = bma_StrBldr_getSz(pSubPth);
@@ -299,7 +299,7 @@ void bma_leavPth(bma_StrBldr *pSubPth) {
 	bma_StrBldr_clear(pSubPth);
 }
 
-bma_bool_t bma_creatDir(const char *pPath) {
+BMA_DEF bma_bool_t bma_creatDir(const char *pPath) {
 #if BMA_IS_WINDOWS
 	wchar_t* pWPath;
 	bma_bool_t rslt = BMA_TRUE;
@@ -322,7 +322,7 @@ bma_bool_t bma_creatDir(const char *pPath) {
 #endif
 }
 
-bma_bool_t bma_creatDirs(const char *pPath) {
+BMA_DEF bma_bool_t bma_creatDirs(const char *pPath) {
 #if BMA_IS_WINDOWS
 	bma_bool_t rslt = BMA_FALSE;
 	bma_Utf16StrBldr chpped;
@@ -389,7 +389,7 @@ out:
 
 #if BMA_IS_WINDOWS
 
-void bma_entrPthUtf16(bma_Utf16StrBldr* pPath, const char* pSubPth) {
+BMA_DEF void bma_entrPthUtf16(bma_Utf16StrBldr* pPath, const char* pSubPth) {
 	bma_assert(pPath != NULL);
 	bma_assert(pSubPth != NULL);
 	if (!bma_Utf16StrBldr_endsWthUtf16(pPath, BMS_FS_SEP_UTF16) &&
@@ -400,7 +400,7 @@ void bma_entrPthUtf16(bma_Utf16StrBldr* pPath, const char* pSubPth) {
 	bma_Utf16StrBldr_appndStr(pPath, pSubPth);
 }
 
-void bma_entrPthToUtf8(bma_StrBldr* pPath, const wchar_t* pSubPth) {
+BMA_DEF void bma_entrPthToUtf8(bma_StrBldr* pPath, const wchar_t* pSubPth) {
 	bma_assert(pPath != NULL);
 	bma_assert(pSubPth != NULL);
 	if (!bma_StrBldr_endsWth(pPath, BMA_FS_SEP) &&
@@ -412,7 +412,7 @@ void bma_entrPthToUtf8(bma_StrBldr* pPath, const wchar_t* pSubPth) {
 }
 
 
-void bma_leavPthUtf16(bma_Utf16StrBldr* pSubPth) {
+BMA_DEF void bma_leavPthUtf16(bma_Utf16StrBldr* pSubPth) {
 	size_t i;
 	bma_assert(pSubPth != NULL);
 	i = bma_Utf16StrBldr_getSz(pSubPth);
@@ -428,7 +428,7 @@ void bma_leavPthUtf16(bma_Utf16StrBldr* pSubPth) {
 
 #endif
 
-bma_bool_t bma_isFile(const char *pPath) {
+BMA_DEF bma_bool_t bma_isFile(const char *pPath) {
 #if BMA_IS_WINDOWS
 	wchar_t *pWidePath;
 	DWORD attr;
@@ -458,7 +458,7 @@ bma_bool_t bma_isFile(const char *pPath) {
 #endif
 }
 
-bma_bool_t bma_isDir(const char *pPath) {
+BMA_DEF bma_bool_t bma_isDir(const char *pPath) {
 #if BMA_IS_WINDOWS
 	wchar_t *pWidePath;
 	DWORD attr;
@@ -488,7 +488,7 @@ bma_bool_t bma_isDir(const char *pPath) {
 #endif
 }
 
-bma_bool_t bma_getFlTm(const char *pPath, bma_FlTm *pOut) {
+BMA_DEF bma_bool_t bma_getFlTm(const char *pPath, bma_FlTm *pOut) {
 	bma_assert(pPath != NULL);
 	bma_assert(pOut != NULL);
 #if BMA_IS_WINDOWS
@@ -526,7 +526,7 @@ bma_bool_t bma_getFlTm(const char *pPath, bma_FlTm *pOut) {
 #endif
 }
 
-bma_bool_t bma_rmFile(const char *pPath) {
+BMA_DEF bma_bool_t bma_rmFile(const char *pPath) {
 	bma_assert(pPath != NULL);
 #if BMA_IS_WINDOWS
 	{
@@ -545,7 +545,7 @@ bma_bool_t bma_rmFile(const char *pPath) {
 #endif
 }
 
-bma_bool_t bma_getFullPath(const char *pPath, bma_StrBldr *pOut) {
+BMA_DEF bma_bool_t bma_getFullPath(const char *pPath, bma_StrBldr *pOut) {
 	bma_assert(pPath != NULL);
 	bma_assert(pOut != NULL);
 #if BMA_IS_WINDOWS
@@ -720,7 +720,7 @@ out:
 #endif
 }
 
-bma_bool_t bma_scnFrFles(const char *pPath, bma_FlNmSet* pOut, bma_bool_t recursive, bma_dirEntFltr_t pFltr, void *pFltrUsrDta) {
+BMA_DEF bma_bool_t bma_scnFrFles(const char *pPath, bma_FlNmSet* pOut, bma_bool_t recursive, bma_dirEntFltr_t pFltr, void *pFltrUsrDta) {
 	return bma_scnFrFles_impl(pPath, "", pOut, recursive, pFltr, pFltrUsrDta);
 }
 

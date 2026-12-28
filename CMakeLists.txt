@@ -49,8 +49,21 @@ target_compile_definitions(test_thrd PRIVATE BMA_IMPL BMA_THRD_TEST)
 
 add_executable(bauma src/bma/main.c)
 
+add_library(test_header_deps OBJECT tests/header_link.c)
+target_compile_definitions(test_header_deps PRIVATE BMA_TEST_DEPENDENCIES BMA_DEF=extern)
+add_library(test_header_build OBJECT tests/header_link.c)
+target_compile_definitions(test_header_build PRIVATE BMA_TEST_BUILD_IMPL BMA_DEF=extern)
+add_library(test_header_profile OBJECT tests/header_link.c)
+target_compile_definitions(test_header_profile PRIVATE BMA_TEST_PROFILE_IMPL BMA_DEF=extern)
+add_executable(test_header_link tests/header_link.c
+	$<TARGET_OBJECTS:test_header_deps>
+	$<TARGET_OBJECTS:test_header_build>
+	$<TARGET_OBJECTS:test_header_profile>)
+target_compile_definitions(test_header_link PRIVATE BMA_DEF=extern)
+
 enable_testing()
 
+add_test(NAME test_header_link COMMAND test_header_link)
 add_test(NAME test_ccal COMMAND test_ccal)
 add_test(NAME test_cmdln COMMAND test_cmdln)
 add_test(NAME test_cmdsl COMMAND test_cmdsl)
@@ -61,6 +74,14 @@ add_test(NAME test_proc COMMAND test_proc)
 add_test(NAME test_scninc COMMAND test_scninc)
 add_test(NAME test_thrd COMMAND test_thrd)
 add_test(NAME test_utils COMMAND test_utils)
+
+if(MSVC OR (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_C_COMPILER_ID STREQUAL "GNU"))
+	add_test(NAME test_profile COMMAND ${CMAKE_COMMAND}
+		-DBAUMA=$<TARGET_FILE:bauma>
+		-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/test-profile
+		-DEXE_SUFFIX=${CMAKE_EXECUTABLE_SUFFIX}
+		-P ${CMAKE_CURRENT_SOURCE_DIR}/tests/profile.cmake)
+endif()
 
 if(UNIX AND (CMAKE_C_COMPILER_ID STREQUAL "GNU" OR CMAKE_C_COMPILER_ID MATCHES "Clang"))
 	find_program(BAUMA_TEST_CXX NAMES c++ g++ clang++)
@@ -84,6 +105,19 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND
 			add_test(NAME test_${STANDARD}_syntax COMMAND ${BAUMA_TEST_CXX}
 				-std=${STANDARD} -I${CMAKE_CURRENT_SOURCE_DIR}/src -x c++ -fsyntax-only
 				${CMAKE_CURRENT_SOURCE_DIR}/src/bma/main.c)
+			foreach(HEADER_MODE IN ITEMS client build profile)
+				if(HEADER_MODE STREQUAL "build")
+					set(HEADER_MODE_DEFINE -DBMA_TEST_BUILD_IMPL)
+				elseif(HEADER_MODE STREQUAL "profile")
+					set(HEADER_MODE_DEFINE -DBMA_TEST_PROFILE_IMPL)
+				else()
+					set(HEADER_MODE_DEFINE "")
+				endif()
+				add_test(NAME test_header_${HEADER_MODE}_${STANDARD}_syntax
+					COMMAND ${BAUMA_TEST_CXX} -std=${STANDARD}
+					-I${CMAKE_CURRENT_SOURCE_DIR}/src ${HEADER_MODE_DEFINE}
+					-x c++ -fsyntax-only ${CMAKE_CURRENT_SOURCE_DIR}/tests/header_link.c)
+			endforeach()
 		endforeach()
 	endif()
 endif()

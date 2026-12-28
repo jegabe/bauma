@@ -9,16 +9,75 @@ The example's object and executable are `main.o` and `hello` inside that
 target subdirectory.
 
 A `bld_info.nj` file in the target subdirectory records the project's source
-files so later builds can detect additions and removals. The dependency
-information produced by include scanning can also be stored there for future
-incremental builds.
+files and dependency information for incremental builds.
 
-For the first milestone, compile and link on every invocation, and write the
-source list after a successful build. Reading the state to skip work and
-dependency scanning are deferred.
+The file has `version: 1` and contains the timestamp of the profile used for
+the last successful build under `profile_mtime: { sec, msec }`. Its `srces`
+field is a source-path list. Its `hdrdeps` field is a list of single-entry
+maps from a normalized absolute non-system header path to the relative source
+paths that depend on it. Its `unresolved` field records conditional includes
+that were not found, including `source` (relative to `src/`), `including_file`
+(normalized absolute path), `include` (the spelled include), and `kind`
+(quoted or angle form). These source/dependency collections are sets
+semantically; their order in the NJ serialization has no meaning.
+
+The file is serialized using the NJ dialect and written directly to
+`bld_info.nj`, without an intermediate temporary file. If writing fails and
+leaves invalid or incomplete state, a later build can truncate and rewrite it.
+
+The current implementation reads valid state on each invocation. Missing or
+invalid state triggers a full build. A profile timestamp change also triggers
+a full rebuild. New and changed sources are compiled; removed sources have
+their object files removed. Header changes rebuild every dependent source.
+The executable is relinked when sources or objects change, or when it is
+missing. After a successful build, the state is rewritten directly in NJ
+dialect. Before touching build outputs, the existing state is removed so an
+interrupted or failed build forces a full build on the next invocation.
 
 Selecting a build directory on the command line is deferred.
 
+## Incremental source-list handling
+
+The builder scans the available sources with `bma_scnFrFles` and compares
+that set with the `srces` list in `bld_info.nj`. If the state file is missing,
+malformed, or otherwise unreadable, it performs a full build. Otherwise, the
+hash-set split operation identifies added and removed source paths.
+
+Compile added sources to object files. If sources were added or removed,
+relink the executable. For removed sources, remove their corresponding object
+files from the build directory.
+
+Object paths will mirror source paths below `src/<project-name>/` inside the
+target build directory, replacing the source extension with `.o`. This keeps
+same-named sources in different subdirectories distinct while leaving a
+top-level `main.c` mapped to `main.o`.
+
+Use filesystem modification timestamps to detect changed sources and
+dependencies. `fs.h` provides a timestamp type with `time_t` seconds and an
+`int` milliseconds field, a timestamp lookup, absolute-path normalization,
+and file removal. A missing object or a source newer than its object requires
+compilation. Equal timestamps conservatively trigger compilation too, because
+the stored precision is milliseconds. A changed header requires recompiling
+the dependent sources recorded in `hdrdeps`.
+
+Store the profile file's timestamp in `bld_info.nj` after a successful build.
+If the current profile timestamp differs from the saved timestamp, perform a
+full rebuild.
+
+After a failed build, invalidate `bld_info.nj` so the next invocation performs
+a full build.
+
+Pass the complete object list to the selected linker through a response file
+in the target build directory, named `objects.rsp`. Put one object path per
+line; `%rsp()` emits the `@` response-file argument with its path quoted.
+Response-file syntax and object-path escaping are configurable in the profile
+using shared `rspfl`, `rspargtmplt`, and `rspobjtmplt` settings
+for C and C++ linkers. The templates are cmdsl strings: evaluate the argument
+template with `RSP_FILE` set to the response-file path, and evaluate the
+object template once per object with `OBJ` set to that object's path. The
+argument template's result is escaped as one process argument; the object
+template writes the selected toolchain's response-file syntax.
+
 ## Open
 
-- The state file schema and how to safely replace it after a successful build.
+- How the state file schema will evolve beyond version 1.

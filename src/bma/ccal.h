@@ -57,6 +57,10 @@ containg the function definitions, which can be linked afterwards.
 #include <limits.h> /* for size limits */
 #include <stdarg.h> /* for va_list, va_start, va_end */
 
+#ifndef BMA_DEF
+	#define BMA_DEF
+#endif
+
 /* Define this before including when something else is needed */
 #ifndef BMA_DBG
 	#ifdef NDEBUG /* Standard way of detecting release build */

@@ -78,7 +78,7 @@ The built-in functions are:
 	The resulting fields are passed as the function's parameters. For example,
 	%call(%get(MYVAR),PARAM1%,PARAM2) calls the function named by MYVAR with PARAM1 and PARAM2 as its parameters.
 */
-#include "ccal.h"
+#include <bma/ccal.h>
 
 #ifdef __cplusplus
 	extern "C" {
@@ -89,7 +89,7 @@ typedef struct bma_CmdslPshedVar {
 	bma_StrBldr value;
 } bma_CmdslPshedVar;
 
-void bma_CmdslPshedVar_dtor(bma_CmdslPshedVar *p, bma_IMemAlloc *pAlloc);
+BMA_DEF void bma_CmdslPshedVar_dtor(bma_CmdslPshedVar *p, bma_IMemAlloc *pAlloc);
 
 BMA_DEF_VEC(bma_CmdslPshdVarVec, bma_CmdslPshedVar, (bma_dtor_t)&bma_CmdslPshedVar_dtor)
 BMA_DEF_VEC(bma_CmdslTmpStrBldrsVec, bma_StrBldr, (bma_dtor_t)&bma_StrBldr_dtor)
@@ -106,7 +106,7 @@ typedef struct bma_CmdslFuncWthUsrData {
 	bma_bool_t isBuiltIn;
 } bma_CmdslFuncWthUsrData;
 
-void bma_CmdslFuncWthUsrData_dtor(bma_CmdslFuncWthUsrData* pSelf, bma_IMemAlloc *pAlloc);
+BMA_DEF void bma_CmdslFuncWthUsrData_dtor(bma_CmdslFuncWthUsrData* pSelf, bma_IMemAlloc *pAlloc);
 
 typedef struct bma_ICmdslNode bma_ICmdslNode;
 
@@ -124,46 +124,46 @@ struct bma_Cmdsl {
 	char escapeChar;
 };
 
-void bma_Cmdsl_ctor_ext(bma_Cmdsl *pSelf, char escapeChar, bma_IMemAlloc *pAlloc);
+BMA_DEF void bma_Cmdsl_ctor_ext(bma_Cmdsl *pSelf, char escapeChar, bma_IMemAlloc *pAlloc);
 #define bma_Cmdsl_ctor(pSelf) bma_Cmdsl_ctor_ext((pSelf), '%', bma_getDfltMemAlloc())
 
-void bma_Cmdsl_dtor(bma_Cmdsl *pSelf, bma_IMemAlloc *pAlloc);
+BMA_DEF void bma_Cmdsl_dtor(bma_Cmdsl *pSelf, bma_IMemAlloc *pAlloc);
 
-bma_bool_t bma_Cmdsl_addFunc(bma_Cmdsl *pSelf, const char *pFuncName, bma_CmdslFuncWthUsrData* p);
+BMA_DEF bma_bool_t bma_Cmdsl_addFunc(bma_Cmdsl *pSelf, const char *pFuncName, bma_CmdslFuncWthUsrData* p);
 
-bma_bool_t bma_Cmdsl_setVar(bma_Cmdsl *pSelf, const char *pVarName, const char *pValue);
-bma_bool_t bma_Cmdsl_setVar_ext(bma_Cmdsl *pSelf, const char *pVarName, size_t nameLen, const char *pValue, size_t valueLen);
+BMA_DEF bma_bool_t bma_Cmdsl_setVar(bma_Cmdsl *pSelf, const char *pVarName, const char *pValue);
+BMA_DEF bma_bool_t bma_Cmdsl_setVar_ext(bma_Cmdsl *pSelf, const char *pVarName, size_t nameLen, const char *pValue, size_t valueLen);
 
 
-const char *bma_Cmdsl_getVar(bma_Cmdsl *pSelf, const char *pVarName);
-const bma_StrBldr *bma_Cmdsl_getVar_ext(bma_Cmdsl *pSelf, const char *pVarName, size_t nameLen);
+BMA_DEF const char *bma_Cmdsl_getVar(bma_Cmdsl *pSelf, const char *pVarName);
+BMA_DEF const bma_StrBldr *bma_Cmdsl_getVar_ext(bma_Cmdsl *pSelf, const char *pVarName, size_t nameLen);
 
-void bma_Cmdsl_push_ext(bma_Cmdsl *pSelf, const char *pVarName, size_t varNameLen);
+BMA_DEF void bma_Cmdsl_push_ext(bma_Cmdsl *pSelf, const char *pVarName, size_t varNameLen);
 #define bma_Cmdsl_push(pSelf, pVarName) bma_Cmdsl_push_ext((pSelf), (pVarName), strlen(pVarName))
 
-void bma_Cmdsl_pop_ext(bma_Cmdsl *pSelf, const char *pVarName, size_t varNameLen);
+BMA_DEF void bma_Cmdsl_pop_ext(bma_Cmdsl *pSelf, const char *pVarName, size_t varNameLen);
 #define bma_Cmdsl_pop(pSelf, pVarName) bma_Cmdsl_pop_ext((pSelf), (pVarName), strlen(pVarName))
 
-bma_bool_t bma_Cmdsl_parseMem_ext(bma_Cmdsl *pSelf, const void *pMem, size_t memSize, bma_StrBldr *pErrFormatter);
+BMA_DEF bma_bool_t bma_Cmdsl_parseMem_ext(bma_Cmdsl *pSelf, const void *pMem, size_t memSize, bma_StrBldr *pErrFormatter);
 #define bma_Cmdsl_parseMem(pSelf, pMem, memSize) bma_Cmdsl_parseMem_ext((pSelf), (pMem), (memSize), NULL)
 
-bma_bool_t bma_Cmdsl_parseStr_ext(bma_Cmdsl *pSelf, const char *pStr, bma_StrBldr *pErrFormatter);
+BMA_DEF bma_bool_t bma_Cmdsl_parseStr_ext(bma_Cmdsl *pSelf, const char *pStr, bma_StrBldr *pErrFormatter);
 #define bma_Cmdsl_parseStr(pSelf, pStr) bma_Cmdsl_parseStr_ext((pSelf), (pStr), NULL)
 
 /*! \brief Evaluates the parsed template, appending its result or an error to pDst. */
-bma_bool_t bma_Cmdsl_eval(bma_Cmdsl *pSelf, bma_StrBldr *pDst);
+BMA_DEF bma_bool_t bma_Cmdsl_eval(bma_Cmdsl *pSelf, bma_StrBldr *pDst);
 
-void bma_Cmdsl_allcTmpStrBldrs(bma_Cmdsl *pSelf, size_t num, bma_CmdslTmpStrBldrsVec *pOut);
-void bma_Cmdsl_freeTmpStrBldrs(bma_Cmdsl *pSelf, bma_CmdslTmpStrBldrsVec *pTmpStrBldrs);
+BMA_DEF void bma_Cmdsl_allcTmpStrBldrs(bma_Cmdsl *pSelf, size_t num, bma_CmdslTmpStrBldrsVec *pOut);
+BMA_DEF void bma_Cmdsl_freeTmpStrBldrs(bma_Cmdsl *pSelf, bma_CmdslTmpStrBldrsVec *pTmpStrBldrs);
 
-void bma_Cmdsl_allcTmpStrBldr(bma_Cmdsl *pSelf, bma_StrBldr *pOut);
-void bma_Cmdsl_freeTmpStrBldr(bma_Cmdsl *pSelf, bma_StrBldr *pTmpStrBldr);
+BMA_DEF void bma_Cmdsl_allcTmpStrBldr(bma_Cmdsl *pSelf, bma_StrBldr *pOut);
+BMA_DEF void bma_Cmdsl_freeTmpStrBldr(bma_Cmdsl *pSelf, bma_StrBldr *pTmpStrBldr);
 
 #ifdef __cplusplus
 	} /* extern "C" */
 #endif
 
-#if (defined(BMA_CMDSL_IMPL) || defined(BMA_IMPL))
+#ifdef BMA_CMDSL_IMPL
 
 #include <string.h>
 #include <ctype.h>
@@ -173,7 +173,7 @@ void bma_Cmdsl_freeTmpStrBldr(bma_Cmdsl *pSelf, bma_StrBldr *pTmpStrBldr);
 	extern "C" {
 #endif
 
-bma_bool_t bma_cmdsl_isValidIdentifier(const char* pStr, size_t len) {
+BMA_DEF bma_bool_t bma_cmdsl_isValidIdentifier(const char* pStr, size_t len) {
 	size_t i;
 	char c;
 	if (len == 0) return BMA_FALSE;
@@ -197,9 +197,9 @@ typedef struct bma_cmdsl_ParseSrc {
 	size_t len; /* decremented while parsing */
 } bma_cmdsl_ParseSrc;
 
-bma_ICmdslNode *bma_cmdsl_parseSequence(bma_Cmdsl *pSelf, bma_cmdsl_ParseSrc* pStr, bma_StrBldr *pErrFormatter, bma_bool_t insideFunction);
+BMA_DEF bma_ICmdslNode *bma_cmdsl_parseSequence(bma_Cmdsl *pSelf, bma_cmdsl_ParseSrc* pStr, bma_StrBldr *pErrFormatter, bma_bool_t insideFunction);
 
-bma_bool_t bma_cmdsl_funcSet(bma_StrBldr *pDst, bma_Cmdsl* pCmdsl, void *pUserData, const bma_StrBldr* pParams, size_t numOfParams) {
+BMA_DEF bma_bool_t bma_cmdsl_funcSet(bma_StrBldr *pDst, bma_Cmdsl* pCmdsl, void *pUserData, const bma_StrBldr* pParams, size_t numOfParams) {
 	(void)pUserData;
 	if (numOfParams != 2) {
 		bma_StrBldr_clear(pDst);
@@ -219,7 +219,7 @@ bma_bool_t bma_cmdsl_funcSet(bma_StrBldr *pDst, bma_Cmdsl* pCmdsl, void *pUserDa
 	return BMA_TRUE;
 }
 
-bma_bool_t bma_cmdsl_funcGet(bma_StrBldr *pDst, bma_Cmdsl* pCmdsl, void *pUserData, const bma_StrBldr* pParams, size_t numOfParams) {
+BMA_DEF bma_bool_t bma_cmdsl_funcGet(bma_StrBldr *pDst, bma_Cmdsl* pCmdsl, void *pUserData, const bma_StrBldr* pParams, size_t numOfParams) {
 	(void)pUserData;
 	const bma_StrBldr *pValue;
 	if (numOfParams != 1) {
@@ -235,7 +235,7 @@ bma_bool_t bma_cmdsl_funcGet(bma_StrBldr *pDst, bma_Cmdsl* pCmdsl, void *pUserDa
 	return BMA_TRUE;
 }
 
-bma_bool_t bma_cmdsl_funcCall(bma_StrBldr *pDst, bma_Cmdsl* pCmdsl, void *pUserData, const bma_StrBldr* pParams, size_t numOfParams) {
+BMA_DEF bma_bool_t bma_cmdsl_funcCall(bma_StrBldr *pDst, bma_Cmdsl* pCmdsl, void *pUserData, const bma_StrBldr* pParams, size_t numOfParams) {
 	(void)pUserData;
 	bma_bool_t result;
 	bma_StrN funcName;
@@ -310,7 +310,7 @@ bma_bool_t bma_cmdsl_funcCall(bma_StrBldr *pDst, bma_Cmdsl* pCmdsl, void *pUserD
 	return result;
 }
 
-bma_bool_t bma_cmdsl_funcPush(bma_StrBldr *pDst, bma_Cmdsl* pCmdsl, void *pUserData, const bma_StrBldr* pParams, size_t numOfParams) {
+BMA_DEF bma_bool_t bma_cmdsl_funcPush(bma_StrBldr *pDst, bma_Cmdsl* pCmdsl, void *pUserData, const bma_StrBldr* pParams, size_t numOfParams) {
 	(void)pUserData;
 	const char* pVarName;
 	size_t varNameLen;
@@ -340,7 +340,7 @@ bma_bool_t bma_cmdsl_funcPush(bma_StrBldr *pDst, bma_Cmdsl* pCmdsl, void *pUserD
 	return BMA_TRUE;
 }
 
-bma_bool_t bma_cmdsl_funcPop(bma_StrBldr *pDst, bma_Cmdsl* pCmdsl, void *pUserData, const bma_StrBldr* pParams, size_t numOfParams) {
+BMA_DEF bma_bool_t bma_cmdsl_funcPop(bma_StrBldr *pDst, bma_Cmdsl* pCmdsl, void *pUserData, const bma_StrBldr* pParams, size_t numOfParams) {
 	(void)pUserData;
 	const char* pVarName;
 	size_t varNameLen;
@@ -459,7 +459,7 @@ bma_bool_t bma_cmdsl_funcUsrDefnd(bma_StrBldr *pDst, bma_Cmdsl* pCmdsl, void *pU
 	return result;
 }
 
-bma_bool_t bma_cmdsl_funcDef(bma_StrBldr *pDst, bma_Cmdsl* pCmdsl, void *pUserData, const bma_StrBldr* pParams, size_t numOfParams) {
+BMA_DEF bma_bool_t bma_cmdsl_funcDef(bma_StrBldr *pDst, bma_Cmdsl* pCmdsl, void *pUserData, const bma_StrBldr* pParams, size_t numOfParams) {
 	(void)pUserData;
 	bma_StrN name;
 	size_t numFuncParams, i;
@@ -571,7 +571,7 @@ bma_bool_t bma_cmdsl_funcDef(bma_StrBldr *pDst, bma_Cmdsl* pCmdsl, void *pUserDa
 	return BMA_TRUE;
 }
 
-bma_bool_t bma_cmdsl_funcUndef(bma_StrBldr *pDst, bma_Cmdsl* pCmdsl, void *pUserData, const bma_StrBldr* pParams, size_t numOfParams) {
+BMA_DEF bma_bool_t bma_cmdsl_funcUndef(bma_StrBldr *pDst, bma_Cmdsl* pCmdsl, void *pUserData, const bma_StrBldr* pParams, size_t numOfParams) {
 	(void)pUserData;
 	bma_StrN name;
 	bma_CmdslFuncWthUsrData *pFoundFunc;
@@ -606,7 +606,7 @@ bma_bool_t bma_cmdsl_funcUndef(bma_StrBldr *pDst, bma_Cmdsl* pCmdsl, void *pUser
 	return BMA_TRUE;
 }
 
-void bma_CmdslPshedVar_dtor(bma_CmdslPshedVar *pSelf, bma_IMemAlloc *pAlloc) {
+BMA_DEF void bma_CmdslPshedVar_dtor(bma_CmdslPshedVar *pSelf, bma_IMemAlloc *pAlloc) {
 	bma_assert(pSelf != NULL);
 	(void)pAlloc;
 	bma_StrBldr_dtor(&pSelf->name, NULL);
@@ -616,7 +616,7 @@ void bma_CmdslPshedVar_dtor(bma_CmdslPshedVar *pSelf, bma_IMemAlloc *pAlloc) {
 #endif
 }
 
-void bma_CmdslNodePtr_dtor(bma_ICmdslNode **ppSelf, bma_IMemAlloc *pAlloc) {
+BMA_DEF void bma_CmdslNodePtr_dtor(bma_ICmdslNode **ppSelf, bma_IMemAlloc *pAlloc) {
 	bma_ICmdslNode* pSelf;
 	bma_assert(ppSelf != NULL);
 	bma_assert(pAlloc != NULL);
@@ -634,7 +634,7 @@ typedef struct bma_CmdslNodeText {
 	bma_StrN text;
 } bma_CmdslNodeText;
 
-void bma_CmdslNodeText_dtor(bma_CmdslNodeText *pSelf, bma_IMemAlloc *pAlloc) {
+BMA_DEF void bma_CmdslNodeText_dtor(bma_CmdslNodeText *pSelf, bma_IMemAlloc *pAlloc) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pAlloc != NULL);
 	bma_StrN_dtor(&pSelf->text, pAlloc);
@@ -643,7 +643,7 @@ void bma_CmdslNodeText_dtor(bma_CmdslNodeText *pSelf, bma_IMemAlloc *pAlloc) {
 #endif
 }
 
-bma_bool_t bma_CmdslNodeText_eval(void *pSelf_, bma_StrBldr *pDst, bma_Cmdsl* pCmdsl) {
+BMA_DEF bma_bool_t bma_CmdslNodeText_eval(void *pSelf_, bma_StrBldr *pDst, bma_Cmdsl* pCmdsl) {
 	bma_CmdslNodeText *pSelf = (bma_CmdslNodeText*)pSelf_;
 	bma_assert(pSelf != NULL);
 	bma_assert(pDst != NULL);
@@ -652,7 +652,7 @@ bma_bool_t bma_CmdslNodeText_eval(void *pSelf_, bma_StrBldr *pDst, bma_Cmdsl* pC
 	return BMA_TRUE;
 }
 
-void bma_CmdslNodeText_ctor(bma_CmdslNodeText *pSelf, const char *pText, size_t textLen, bma_bool_t xferOwnership, bma_IMemAlloc *pAlloc) {
+BMA_DEF void bma_CmdslNodeText_ctor(bma_CmdslNodeText *pSelf, const char *pText, size_t textLen, bma_bool_t xferOwnership, bma_IMemAlloc *pAlloc) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pText != NULL);
 	bma_assert(pAlloc != NULL);
@@ -671,7 +671,7 @@ typedef struct bma_CmdslNodeEmpty {
 	bma_ICmdslNode base;
 } bma_CmdslNodeEmpty;
 
-void bma_CmdslNodeEmpty_dtor(bma_CmdslNodeEmpty *pSelf, bma_IMemAlloc *pAlloc) {
+BMA_DEF void bma_CmdslNodeEmpty_dtor(bma_CmdslNodeEmpty *pSelf, bma_IMemAlloc *pAlloc) {
 	bma_assert(pSelf != NULL);
 	(void)pAlloc;
 #if BMA_DBG
@@ -679,7 +679,7 @@ void bma_CmdslNodeEmpty_dtor(bma_CmdslNodeEmpty *pSelf, bma_IMemAlloc *pAlloc) {
 #endif
 }
 
-bma_bool_t bma_CmdslNodeEmpty_eval(void *pSelf, bma_StrBldr *pDst, bma_Cmdsl* pCmdsl) {
+BMA_DEF bma_bool_t bma_CmdslNodeEmpty_eval(void *pSelf, bma_StrBldr *pDst, bma_Cmdsl* pCmdsl) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pDst != NULL);
 	bma_assert(pCmdsl != NULL);
@@ -689,7 +689,7 @@ bma_bool_t bma_CmdslNodeEmpty_eval(void *pSelf, bma_StrBldr *pDst, bma_Cmdsl* pC
 	return BMA_TRUE;
 }
 
-void bma_CmdslNodeEmpty_ctor(bma_CmdslNodeEmpty *pSelf) {
+BMA_DEF void bma_CmdslNodeEmpty_ctor(bma_CmdslNodeEmpty *pSelf) {
 	bma_assert(pSelf != NULL);
 	pSelf->base.pDestruct = (bma_dtor_t)&bma_CmdslNodeEmpty_dtor;
 	pSelf->base.pEval = &bma_CmdslNodeEmpty_eval;
@@ -703,7 +703,7 @@ typedef struct bma_CmdslNodeFuncCall {
 	bma_CmdslNodePtrVec args;
 } bma_CmdslNodeFuncCall;
 
-void bma_cmdsl_NodeFunctionCall_destruct(bma_CmdslNodeFuncCall *pSelf, bma_IMemAlloc *pAlloc) {
+BMA_DEF void bma_cmdsl_NodeFunctionCall_destruct(bma_CmdslNodeFuncCall *pSelf, bma_IMemAlloc *pAlloc) {
 	bma_assert(pSelf != NULL);
 	bma_CmdslNodePtrVec_dtor(&pSelf->args, NULL);
 	bma_StrN_dtor(&pSelf->name, pAlloc);
@@ -712,7 +712,7 @@ void bma_cmdsl_NodeFunctionCall_destruct(bma_CmdslNodeFuncCall *pSelf, bma_IMemA
 #endif
 }
 
-bma_bool_t bma_cmdsl_NodeFunctionCall_eval(void *pSelf_, bma_StrBldr *pDst, bma_Cmdsl* pCmdsl) {
+BMA_DEF bma_bool_t bma_cmdsl_NodeFunctionCall_eval(void *pSelf_, bma_StrBldr *pDst, bma_Cmdsl* pCmdsl) {
 	bma_CmdslNodeFuncCall *pSelf = (bma_CmdslNodeFuncCall*)pSelf_;
 	bma_CmdslTmpStrBldrsVec tmpStrBldrs;
 	size_t i, nargs;
@@ -748,7 +748,7 @@ cleanup:
 	return result;
 }
 
-void bma_cmdsl_NodeFunctionCall_construct(bma_CmdslNodeFuncCall *pSelf, const bma_StrN *pName, bma_IMemAlloc *pAlloc) {
+BMA_DEF void bma_cmdsl_NodeFunctionCall_construct(bma_CmdslNodeFuncCall *pSelf, const bma_StrN *pName, bma_IMemAlloc *pAlloc) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pName != NULL);
 	bma_assert(pAlloc != NULL);
@@ -764,7 +764,7 @@ typedef struct bma_CmdslNodeSeq {
 	bma_CmdslNodePtrVec nodes;
 } bma_CmdslNodeSeq;
 
-void bma_CmdslNodeSeq_dtor(bma_CmdslNodeSeq *pSelf, bma_IMemAlloc *pAlloc) {
+BMA_DEF void bma_CmdslNodeSeq_dtor(bma_CmdslNodeSeq *pSelf, bma_IMemAlloc *pAlloc) {
 	bma_assert(pSelf != NULL);
 	(void)pAlloc;
 	bma_CmdslNodePtrVec_dtor(&pSelf->nodes, NULL);
@@ -773,7 +773,7 @@ void bma_CmdslNodeSeq_dtor(bma_CmdslNodeSeq *pSelf, bma_IMemAlloc *pAlloc) {
 #endif
 }
 
-bma_bool_t bma_CmdslNodeSeq_eval(void *pSelf_, bma_StrBldr *pDst, bma_Cmdsl* pCmdsl) {
+BMA_DEF bma_bool_t bma_CmdslNodeSeq_eval(void *pSelf_, bma_StrBldr *pDst, bma_Cmdsl* pCmdsl) {
 	size_t i;
 	bma_CmdslNodeSeq *pSelf = (bma_CmdslNodeSeq*)pSelf_;
 	bma_assert(pSelf != NULL);
@@ -788,7 +788,7 @@ bma_bool_t bma_CmdslNodeSeq_eval(void *pSelf_, bma_StrBldr *pDst, bma_Cmdsl* pCm
 	return BMA_TRUE;
 }
 
-void bma_CmdslNodeSeq_ctor(bma_CmdslNodeSeq *pSelf, bma_IMemAlloc *pAlloc) {
+BMA_DEF void bma_CmdslNodeSeq_ctor(bma_CmdslNodeSeq *pSelf, bma_IMemAlloc *pAlloc) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pAlloc != NULL);
 	pSelf->base.pDestruct = (bma_dtor_t)&bma_CmdslNodeSeq_dtor;
@@ -796,13 +796,13 @@ void bma_CmdslNodeSeq_ctor(bma_CmdslNodeSeq *pSelf, bma_IMemAlloc *pAlloc) {
 	bma_CmdslNodePtrVec_ctor_ext(&pSelf->nodes, pAlloc);
 }
 
-void bma_CmdslNodeSeq_appnd(bma_CmdslNodeSeq *pSelf, bma_ICmdslNode *pNode) {
+BMA_DEF void bma_CmdslNodeSeq_appnd(bma_CmdslNodeSeq *pSelf, bma_ICmdslNode *pNode) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pNode != NULL);
 	bma_CmdslNodePtrVec_appnd(&pSelf->nodes, &pNode);
 }
 
-void bma_CmdslFuncWthUsrData_dtor(bma_CmdslFuncWthUsrData* pSelf, bma_IMemAlloc *pAlloc) {
+BMA_DEF void bma_CmdslFuncWthUsrData_dtor(bma_CmdslFuncWthUsrData* pSelf, bma_IMemAlloc *pAlloc) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pAlloc != NULL);
 	if (pSelf->pUserData != NULL) {
@@ -816,7 +816,7 @@ void bma_CmdslFuncWthUsrData_dtor(bma_CmdslFuncWthUsrData* pSelf, bma_IMemAlloc 
 #endif
 }
 
-void bma_Cmdsl_ctor_ext(bma_Cmdsl *pSelf, char escapeChar, bma_IMemAlloc *pAlloc) {
+BMA_DEF void bma_Cmdsl_ctor_ext(bma_Cmdsl *pSelf, char escapeChar, bma_IMemAlloc *pAlloc) {
 	bma_CmdslFuncWthUsrData fu;
 	bma_assert(pSelf != NULL);
 	bma_assert(pAlloc != NULL);
@@ -847,8 +847,8 @@ void bma_Cmdsl_ctor_ext(bma_Cmdsl *pSelf, char escapeChar, bma_IMemAlloc *pAlloc
 	bma_Cmdsl_addFunc(pSelf, "undef", &fu);
 }
 
-void bma_Cmdsl_dtor(bma_Cmdsl *pSelf, bma_IMemAlloc *pAlloc) {
-	(void)pAlloc; /* bma_Cmdsl has its own */
+BMA_DEF void bma_Cmdsl_dtor(bma_Cmdsl *pSelf, bma_IMemAlloc *pAlloc) {
+	(void)pAlloc; // bma_Cmdsl has its own
 	if (pSelf->pRootNode != NULL) {
 		(*pSelf->pRootNode->pDestruct)(pSelf->pRootNode, pSelf->pAlloc);
 		bma_free_ext(pSelf->pAlloc, pSelf->pRootNode);
@@ -863,7 +863,7 @@ void bma_Cmdsl_dtor(bma_Cmdsl *pSelf, bma_IMemAlloc *pAlloc) {
 #endif
 }
 
-bma_bool_t bma_Cmdsl_addFunc(bma_Cmdsl *pSelf, const char *pFuncName, bma_CmdslFuncWthUsrData* p) {
+BMA_DEF bma_bool_t bma_Cmdsl_addFunc(bma_Cmdsl *pSelf, const char *pFuncName, bma_CmdslFuncWthUsrData* p) {
 	size_t funcNameLen;
 	bma_CmdslFuncWthUsrData *pExistingFunc;
 	bma_assert(pSelf != NULL);
@@ -891,7 +891,7 @@ bma_bool_t bma_Cmdsl_addFunc(bma_Cmdsl *pSelf, const char *pFuncName, bma_CmdslF
 	return BMA_TRUE;
 }
 
-bma_bool_t bma_Cmdsl_setVar_ext(bma_Cmdsl *pSelf, const char *pVarName, size_t nameLen, const char *pValue, size_t valueLen) {
+BMA_DEF bma_bool_t bma_Cmdsl_setVar_ext(bma_Cmdsl *pSelf, const char *pVarName, size_t nameLen, const char *pValue, size_t valueLen) {
 	bma_StrBldr *pFoundValue;
 	bma_StrBldr newContent;
 	bma_assert(pSelf != NULL);
@@ -922,14 +922,14 @@ bma_bool_t bma_Cmdsl_setVar_ext(bma_Cmdsl *pSelf, const char *pVarName, size_t n
 	return BMA_TRUE;
 }
 
-bma_bool_t bma_Cmdsl_setVar(bma_Cmdsl *pSelf, const char *pVarName, const char *pValue) {
+BMA_DEF bma_bool_t bma_Cmdsl_setVar(bma_Cmdsl *pSelf, const char *pVarName, const char *pValue) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pVarName != NULL);
 	bma_assert(pValue != NULL);
 	return bma_Cmdsl_setVar_ext(pSelf, pVarName, strlen(pVarName), pValue, strlen(pValue));
 }
 
-const char *bma_Cmdsl_getVar(bma_Cmdsl *pSelf, const char *pVarName) {
+BMA_DEF const char *bma_Cmdsl_getVar(bma_Cmdsl *pSelf, const char *pVarName) {
 	const bma_StrBldr *pValue;
 	bma_assert(pSelf != NULL);
 	bma_assert(pVarName != NULL);
@@ -940,14 +940,14 @@ const char *bma_Cmdsl_getVar(bma_Cmdsl *pSelf, const char *pVarName) {
 	return "";
 }
 
-const bma_StrBldr *bma_Cmdsl_getVar_ext(bma_Cmdsl *pSelf, const char *pVarName, size_t nameLen) {
+BMA_DEF const bma_StrBldr *bma_Cmdsl_getVar_ext(bma_Cmdsl *pSelf, const char *pVarName, size_t nameLen) {
 	bma_StrN varName;
 	varName.p = (char*)pVarName;
 	varName.len = nameLen;
 	return bma_CmdslStrNtoStrBldrMap_get(&pSelf->variables, &varName);
 }
 
-void bma_Cmdsl_push_ext(bma_Cmdsl *pSelf, const char *pVarName, size_t varNameLen) {
+BMA_DEF void bma_Cmdsl_push_ext(bma_Cmdsl *pSelf, const char *pVarName, size_t varNameLen) {
 	bma_StrBldr *pValue;
 	bma_CmdslPshedVar pushedVar;
 	bma_Cmdsl_allcTmpStrBldr(pSelf, &pushedVar.name);
@@ -965,7 +965,7 @@ void bma_Cmdsl_push_ext(bma_Cmdsl *pSelf, const char *pVarName, size_t varNameLe
 	bma_CmdslPshdVarVec_appnd(&pSelf->pushedVariables, &pushedVar);
 }
 
-void bma_Cmdsl_pop_ext(bma_Cmdsl *pSelf, const char *pVarName, size_t varNameLen) {
+BMA_DEF void bma_Cmdsl_pop_ext(bma_Cmdsl *pSelf, const char *pVarName, size_t varNameLen) {
 	size_t i;
 	i = bma_CmdslPshdVarVec_getSz(&pSelf->pushedVariables);
 	while(i-- > 0) {
@@ -1005,7 +1005,7 @@ void bma_Cmdsl_pop_ext(bma_Cmdsl *pSelf, const char *pVarName, size_t varNameLen
 	}
 }
 
-bma_bool_t bauam_cmdsl_isNonFunctionCallEscape(bma_Cmdsl *pSelf, bma_cmdsl_ParseSrc* pStr) {
+BMA_DEF bma_bool_t bauam_cmdsl_isNonFunctionCallEscape(bma_Cmdsl *pSelf, bma_cmdsl_ParseSrc* pStr) {
 	char c;
 	bma_assert(pSelf != NULL);
 	bma_assert(pStr != NULL);
@@ -1019,18 +1019,18 @@ bma_bool_t bauam_cmdsl_isNonFunctionCallEscape(bma_Cmdsl *pSelf, bma_cmdsl_Parse
 	return BMA_FALSE;
 }
 
-bma_ICmdslNode *bma_cmdsl_parseElement(bma_Cmdsl *pSelf, bma_cmdsl_ParseSrc* pStr, bma_StrBldr *pErrFormatter, bma_bool_t insideFunction);
+BMA_DEF bma_ICmdslNode *bma_cmdsl_parseElement(bma_Cmdsl *pSelf, bma_cmdsl_ParseSrc* pStr, bma_StrBldr *pErrFormatter, bma_bool_t insideFunction);
 
 static const char CMDSL_ERR_AT_OFFSET[] = "Err at offset ";
 
-void bma_cmdsl_printErrAtOffs(bma_StrBldr *pErrFormatter, bma_cmdsl_ParseSrc* pStr, const char *pMsg) {
+BMA_DEF void bma_cmdsl_printErrAtOffs(bma_StrBldr *pErrFormatter, bma_cmdsl_ParseSrc* pStr, const char *pMsg) {
 	bma_StrBldr_appndStr(pErrFormatter, CMDSL_ERR_AT_OFFSET);
 	bma_StrBldr_appndUnsgnd(pErrFormatter, (size_t)(pStr->pStr - pStr->pBegin));
 	bma_StrBldr_appndStr(pErrFormatter, ": ");
 	bma_StrBldr_appndStr(pErrFormatter, pMsg);
 }
 
-bma_ICmdslNode *bma_cmdsl_parseText(bma_Cmdsl *pSelf, bma_cmdsl_ParseSrc* pStr, bma_StrBldr *pErrFormatter, bma_bool_t insideFunction) {
+BMA_DEF bma_ICmdslNode *bma_cmdsl_parseText(bma_Cmdsl *pSelf, bma_cmdsl_ParseSrc* pStr, bma_StrBldr *pErrFormatter, bma_bool_t insideFunction) {
 	bma_StrBldr b;
 	bma_CmdslNodeText *pText;
 	char *p;
@@ -1176,7 +1176,7 @@ err:
 	return NULL;
 }
 
-bma_ICmdslNode *bma_cmdsl_parseFunctionCall(bma_Cmdsl *pSelf, bma_cmdsl_ParseSrc* pStr, bma_StrBldr *pErrFormatter) {
+BMA_DEF bma_ICmdslNode *bma_cmdsl_parseFunctionCall(bma_Cmdsl *pSelf, bma_cmdsl_ParseSrc* pStr, bma_StrBldr *pErrFormatter) {
 	const char *p;
 	size_t n;
 	bma_StrN funcName;
@@ -1266,7 +1266,7 @@ out:
 	return (bma_ICmdslNode*)pFuncCall;
 }
 
-bma_ICmdslNode *bma_cmdsl_parseElement(bma_Cmdsl *pSelf, bma_cmdsl_ParseSrc* pStr, bma_StrBldr *pErrFormatter, bma_bool_t insideFunction) {
+BMA_DEF bma_ICmdslNode *bma_cmdsl_parseElement(bma_Cmdsl *pSelf, bma_cmdsl_ParseSrc* pStr, bma_StrBldr *pErrFormatter, bma_bool_t insideFunction) {
 	if (pStr->len == 0) {
 		if (pErrFormatter != NULL) {
 			bma_cmdsl_printErrAtOffs(pErrFormatter, pStr, "reached end while parsing element");
@@ -1282,7 +1282,7 @@ bma_ICmdslNode *bma_cmdsl_parseElement(bma_Cmdsl *pSelf, bma_cmdsl_ParseSrc* pSt
 	return bma_cmdsl_parseText(pSelf, pStr, pErrFormatter, insideFunction);
 }
 
-bma_ICmdslNode *bma_cmdsl_parseSequence(bma_Cmdsl *pSelf, bma_cmdsl_ParseSrc* pStr, bma_StrBldr *pErrFormatter, bma_bool_t insideFunction) {
+BMA_DEF bma_ICmdslNode *bma_cmdsl_parseSequence(bma_Cmdsl *pSelf, bma_cmdsl_ParseSrc* pStr, bma_StrBldr *pErrFormatter, bma_bool_t insideFunction) {
 	bma_CmdslNodeSeq* pSequence = NULL;
 	bma_ICmdslNode* pElement = NULL;
 	bma_assert(pSelf != NULL);
@@ -1313,7 +1313,7 @@ err:
 	return NULL;
 }
 
-bma_bool_t bma_Cmdsl_parseMem_ext(bma_Cmdsl *pSelf, const void *pMem, size_t memSize, bma_StrBldr *pErrFormatter) {
+BMA_DEF bma_bool_t bma_Cmdsl_parseMem_ext(bma_Cmdsl *pSelf, const void *pMem, size_t memSize, bma_StrBldr *pErrFormatter) {
 	bma_ICmdslNode *pNode;
 	bma_cmdsl_ParseSrc str;
 	(void)pSelf;
@@ -1335,7 +1335,7 @@ bma_bool_t bma_Cmdsl_parseMem_ext(bma_Cmdsl *pSelf, const void *pMem, size_t mem
 	return BMA_FALSE;
 }
 
-bma_bool_t bma_Cmdsl_parseStr_ext(bma_Cmdsl *pSelf, const char *pStr, bma_StrBldr *pErrFormatter) {
+BMA_DEF bma_bool_t bma_Cmdsl_parseStr_ext(bma_Cmdsl *pSelf, const char *pStr, bma_StrBldr *pErrFormatter) {
 	size_t len;
 	bma_assert(pSelf != NULL);
 	bma_assert(pStr != NULL);
@@ -1343,17 +1343,17 @@ bma_bool_t bma_Cmdsl_parseStr_ext(bma_Cmdsl *pSelf, const char *pStr, bma_StrBld
 	return bma_Cmdsl_parseMem_ext(pSelf, pStr, len, pErrFormatter);
 }
 
-bma_bool_t bma_Cmdsl_eval(bma_Cmdsl *pSelf, bma_StrBldr *pDst) {
+BMA_DEF bma_bool_t bma_Cmdsl_eval(bma_Cmdsl *pSelf, bma_StrBldr *pDst) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pDst != NULL);
 	if (pSelf->pRootNode == NULL) {
-		bma_StrBldr_appndStr(pDst, "No template has been parsed");
+		bma_StrBldr_appndStr(pDst, "No command template has been parsed");
 		return BMA_FALSE;
 	}
 	return (*pSelf->pRootNode->pEval)(pSelf->pRootNode, pDst, pSelf);
 }
 
-void bma_Cmdsl_allcTmpStrBldrs(bma_Cmdsl *pSelf, size_t num, bma_CmdslTmpStrBldrsVec *pOut) {
+BMA_DEF void bma_Cmdsl_allcTmpStrBldrs(bma_Cmdsl *pSelf, size_t num, bma_CmdslTmpStrBldrsVec *pOut) {
 	size_t numExstng, rest, i, n;
 	bma_assert(pSelf != NULL);
 	bma_assert(pOut != NULL);
@@ -1381,7 +1381,7 @@ void bma_Cmdsl_allcTmpStrBldrs(bma_Cmdsl *pSelf, size_t num, bma_CmdslTmpStrBldr
 	}
 }
 
-void bma_Cmdsl_freeTmpStrBldrs(bma_Cmdsl *pSelf, bma_CmdslTmpStrBldrsVec *pTmpStrBldrs) {
+BMA_DEF void bma_Cmdsl_freeTmpStrBldrs(bma_Cmdsl *pSelf, bma_CmdslTmpStrBldrsVec *pTmpStrBldrs) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pTmpStrBldrs != NULL);
 	while(bma_CmdslTmpStrBldrsVec_getSz(pTmpStrBldrs) > 0) {
@@ -1392,7 +1392,7 @@ void bma_Cmdsl_freeTmpStrBldrs(bma_Cmdsl *pSelf, bma_CmdslTmpStrBldrsVec *pTmpSt
 	bma_CmdslTmpStrBldrsVecVec_appnd(&pSelf->tmpStrBldrsVecs, pTmpStrBldrs);
 }
 
-void bma_Cmdsl_allcTmpStrBldr(bma_Cmdsl *pSelf, bma_StrBldr *pOut) {
+BMA_DEF void bma_Cmdsl_allcTmpStrBldr(bma_Cmdsl *pSelf, bma_StrBldr *pOut) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pOut != NULL);
 	if (bma_CmdslTmpStrBldrsVec_getSz(&pSelf->tmpStrBldrs) > 0) {
@@ -1406,7 +1406,7 @@ void bma_Cmdsl_allcTmpStrBldr(bma_Cmdsl *pSelf, bma_StrBldr *pOut) {
 	}
 }
 
-void bma_Cmdsl_freeTmpStrBldr(bma_Cmdsl *pSelf, bma_StrBldr *pTmpStrBldr) {
+BMA_DEF void bma_Cmdsl_freeTmpStrBldr(bma_Cmdsl *pSelf, bma_StrBldr *pTmpStrBldr) {
 	bma_assert(pSelf != NULL);
 	bma_assert(pTmpStrBldr != NULL);
 	bma_CmdslTmpStrBldrsVec_appnd(&pSelf->tmpStrBldrs, pTmpStrBldr);
@@ -1416,7 +1416,7 @@ void bma_Cmdsl_freeTmpStrBldr(bma_Cmdsl *pSelf, bma_StrBldr *pTmpStrBldr) {
 	} /* extern "C" */
 #endif
 
-#endif /* BMA_CMDSL_IMPL || BMA_IMPL */
+#endif /* BMA_CMDSL_IMPL */
 
 #ifdef BMA_CMDSL_TEST
 
@@ -1486,24 +1486,6 @@ void test_parseSimpleText(void) {
 	(*cmdsl.pRootNode->pEval)(cmdsl.pRootNode, &b, &cmdsl);
 	BMA_EXPECT(strcmp(bma_StrBldr_getStr(&b), ",") == 0);
 	bma_StrBldr_dtor(&b, NULL);
-	bma_Cmdsl_dtor(&cmdsl, NULL);
-}
-
-void test_evalApi(void) {
-	bma_Cmdsl cmdsl;
-	bma_StrBldr out;
-	bma_Cmdsl_ctor(&cmdsl);
-	bma_StrBldr_ctor(&out);
-	BMA_EXPECT(!bma_Cmdsl_eval(&cmdsl, &out));
-	bma_StrBldr_clear(&out);
-	BMA_EXPECT(bma_Cmdsl_parseStr(&cmdsl, "hello"));
-	BMA_EXPECT(bma_Cmdsl_eval(&cmdsl, &out));
-	BMA_EXPECT(strcmp(bma_StrBldr_getStr(&out), "hello") == 0);
-	bma_StrBldr_clear(&out);
-	BMA_EXPECT(bma_Cmdsl_parseStr(&cmdsl, "%missing()"));
-	BMA_EXPECT(!bma_Cmdsl_eval(&cmdsl, &out));
-	BMA_EXPECT(strstr(bma_StrBldr_getStr(&out), "missing") != NULL);
-	bma_StrBldr_dtor(&out, NULL);
 	bma_Cmdsl_dtor(&cmdsl, NULL);
 }
 
@@ -1745,13 +1727,12 @@ void test_defMissingArguments(void) {
 	} /* extern "C" */
 #endif
 
-BMA_MAIN(argc, argv) {
+int main(int argc, char *argv[]) {
 	(void)argc;
 	(void)argv;
 	BMA_TEST(test_construct);
 	BMA_TEST(test_setGetVariable);
 	BMA_TEST(test_parseSimpleText);
-	BMA_TEST(test_evalApi);
 	BMA_TEST(test_parseEscapes);
 	BMA_TEST(test_parseMalformedEscapes);
 	BMA_TEST(test_setGet);

@@ -216,6 +216,11 @@ bma_NjNode *bma_njParseExt(bma_NjParseSrc *pStrWithLen,
                                    bma_StrBldr *pErrFormatter,
                                    bma_IMemAlloc *pAlloc);
 
+/*! \brief Parses a complete document, rejecting non-trivia after the root value. */
+bma_NjNode *bma_njParseRoot(bma_NjParseSrc *pStrWithLen,
+                           bma_StrBldr *pErrFormatter,
+                           bma_IMemAlloc *pAlloc);
+
 /*! \brief Parses a document from a memory buffer with known length by calling bma_njParseExt */
 bma_NjNode *bma_njParseMem(const void *pMem, size_t len);
 

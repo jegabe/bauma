@@ -32,12 +32,34 @@ This simplicity is possible by having conventions about how code is organised, s
 
 ## Current build support
 
-The current implementation builds a single C application with an entry point
-at `src/<name>/main.c`. Run `bauma` from the project root. It compiles and
-links on every invocation, producing `main.o`, the `<name>` executable, and
-`bld_info.nj` under `build/<target tuple>/`. On Windows the executable has an
-`.exe` suffix. The state file contains a `srces` array of source paths
-relative to `src/`.
+Run `bauma` from a project root containing one project directory under `src/`
+and an entry point such as `src/<name>/main.c` or `main.cpp`. The project
+directory name determines the executable name. Bau'ma compiles `.c` sources
+with the C profile template and `.cpp`, `.cc`, and `.cxx` sources with the C++
+template. A C++ main selects the C++ linker and can be combined with C sources.
+A C main requires C-only sources. Assembly sources are not supported yet.
+
+Objects, the executable, `objects.rsp`, and `bld_info.nj` are stored under
+`build/<target tuple>/`. Object paths mirror paths below `src/<name>/`; for
+example, `src/hello/main.c` becomes `main.o`. On Windows the executable has an
+`.exe` suffix.
+
+Builds are incremental. New sources are compiled, removed sources have their
+objects removed, and the executable is relinked when sources or objects
+change. Source and recursively discovered non-system header timestamps are
+compared with their objects. Missing or invalid state and profile changes
+trigger a full build. A failed build removes `bld_info.nj` so the next run
+starts cleanly. The state records source paths relative to `src/`, a reverse
+header-dependency index, unresolved conditional includes, and the profile
+timestamp.
+
+The scanner resolves quoted includes relative to the including file before
+profile include paths; angle includes start with configured include paths.
+Project `include/`, language-specific `cinc`/`cxxinc`, and ordered
+`csysinc`/`cxxsysinc` profile lists participate in resolution. System headers
+are not recursively scanned, so non-system headers reached only through them
+are not tracked. Macro-form includes cause their source to be rebuilt every
+invocation. Parallel compilation is not implemented yet.
 
 The default profile is `~/.bauma/dflt_dbg_prfl.nj`. For example:
 
@@ -45,23 +67,57 @@ The default profile is `~/.bauma/dflt_dbg_prfl.nj`. For example:
 {
     target: { cpu: x86_64 vendor: pc os: linux abi: gnu build: debug }
     incflag: "-I"
+    incstyle: gcc
+    cinc: []
+    cxxinc: []
+    csysinc: [ "/usr/local/include" "/usr/include" ]
+    cxxsysinc: [ "/usr/include/c++/version" "/usr/include" ]
     c: "gcc -c -o %obj() -O0 -g -Wall -Wextra %incs() %src()"
-    lnk: "gcc -o %exe() %obj()"
+    cxx: "g++ -c -o %obj() -O0 -g -Wall -Wextra %incs() %src()"
+    lnk: "gcc -o %exe() %rsp()"
+    lnkxx: "g++ -o %exe() %rsp()"
+    rspfl: "objects.rsp"
+    rspargtmplt: "@%get(RSP_FILE)"
+    rspobjtmplt: "%rspquote_gnu(%get(OBJ))"
 }
 ```
 
 The five target fields form the build directory name in the order shown.
-The `c` and `lnk` fields are cmdsl templates. `%src()`, `%obj()`, and
-`%exe()` emit one automatically quoted path argument; `%incs()` emits the
-profile's `incflag` joined to the project's `include/` path if that directory
-exists, or nothing otherwise. Do not add quotes around these functions in the
-profile. Commands are executed directly, not by a shell. The compiler template
-must use `%src()` and `%obj()` (and `%incs()` when `include/` exists); the
-linker template must use `%obj()` and `%exe()`.
+Compiler, linker, and response-file fields are cmdsl templates. `%src()`,
+`%obj()`, and `%exe()` emit one automatically quoted process argument;
+`%incs()` emits the quoted include arguments; and `%rsp()` evaluates
+`rspargtmplt` with `RSP_FILE` set to the response-file path. Each
+`rspobjtmplt` evaluation receives an object path in `OBJ`. Do not add
+shell quotes around the path functions. Commands are launched directly, not
+through a shell. `incflag` is joined to each configured normal include path.
+`%rspquote_gnu(...)` quotes one argument for GNU response-file parsing,
+including embedded quotes and backslashes.
+System include lists must match the selected compiler's search paths and
+order; those lists describe the compiler's implicit system paths and are not
+added to the command line. Set `incstyle` to `gcc` or `msvc` to select
+quoted-include lookup semantics; when omitted, it defaults to `msvc` on
+Windows and `gcc` elsewhere. Compiler flags or environment variables that
+alter search paths must be reflected in the profile.
+Older profiles must rename `include_style`, `rsp_arg_template`, `rsp_file`, and
+`rsp_obj_template` to `incstyle`, `rspargtmplt`, `rspfl`, and `rspobjtmplt`,
+respectively.
 
-Multiple source files, C++, dependency scanning, incremental builds, and
-automatic profile detection are not implemented yet. The broader conventions
-below describe the intended direction, not necessarily current behavior.
+## Examples
+
+Example projects live under `examples/`. To build and run the hello example:
+
+```sh
+cd examples/hello
+/path/to/bauma
+./build/<target-tuple>/hello
+```
+
+Replace `/path/to/bauma` with the path to the Bau'ma executable. Each example
+is a separate project root and gets its own `build/` directory. Both examples
+are built by Bau'ma; the `multifiles` example prints `42`.
+
+The `multifiles` example demonstrates a C application split across
+`main.c`, `f.c`, and `f.h`.
 
 ## What it is as well
 

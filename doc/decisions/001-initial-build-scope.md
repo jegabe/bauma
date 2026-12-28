@@ -1,27 +1,24 @@
 # Initial build scope
 
-## Decided
+## Implemented scope
 
-The first milestone is building a simple application like
-`src/hello/main.c` in the current project. Its project name, and therefore
-its executable name, comes from the project subdirectory under `src/` or
-`include/`; for this example it is `hello`.
+The builder finds exactly one project directory under `src/`. Its name
+determines the executable name. The main source is `src/<name>/main.c` or a
+C++ `main` source with `.cpp`, `.cc`, or `.cxx`; the extension determines the
+language. All supported C/C++ sources under `src/` are compiled.
 
-The language is detected from the source file extension. Compilation and
-linking are separate steps, driven by command templates in the default
-profile. Commands are executed directly through the process facilities, not
-through an intermediate build tool. Execution is initially single-threaded.
+Compile `.c` sources with the C profile template and C++ sources with the C++
+template. A C main selects C linking; a C++ main selects C++ linking and may
+be combined with C sources. A C main with C++ sources is not supported.
+Assembly sources are rejected explicitly.
 
-The initial work is a plan and design discussion, not an implementation.
-Projects with multiple source files and headers are a later milestone.
+Compilation and linking are separate cmdsl-template-driven steps. Linkers
+receive the object list through the profile-configured response file.
+Commands are run directly through the process facilities. Compilation is
+single-threaded.
 
-The first implementation supports a single C source file. C++ and multiple
-source files are deferred.
+Template path substitutions use cmdsl functions, which escape process
+arguments; profile authors do not add shell quoting around them. Response
+file syntax and object escaping are configured separately by cmdsl templates.
 
-Template substitutions will use cmdsl functions, which automatically
-escape their arguments for process execution; profile authors do not quote
-the placeholders. For the single-source milestone, the linker receives the
-object directly rather than through a response file.
-
-The existing local default profile may be corrected during implementation,
-and its expected format should be documented.
+The default profile's expected format is documented in the README.

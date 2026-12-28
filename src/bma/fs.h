@@ -29,6 +29,7 @@ SOFTWARE.
 File system utilities
 */
 #include <stdio.h>
+#include <time.h>
 #include "ccal.h"
 
 #ifdef __cplusplus
@@ -54,6 +55,11 @@ typedef struct bma_DirEnt {
 	bma_DirEntType type;
 	const char *pName;
 } bma_DirEnt;
+
+typedef struct bma_FlTm {
+	time_t sec;
+	int msec;
+} bma_FlTm;
 
 void bma_DirEnt_dtor(bma_DirEnt *pSelf, bma_IMemAlloc *pAlloc);
 
@@ -86,6 +92,9 @@ void bma_leavPthUtf16(bma_Utf16StrBldr* pSubPth);
 
 bma_bool_t bma_isFile(const char *pPath);
 bma_bool_t bma_isDir(const char *pPath);
+bma_bool_t bma_getFlTm(const char *pPath, bma_FlTm *pOut);
+bma_bool_t bma_rmFile(const char *pPath);
+bma_bool_t bma_getFullPath(const char *pPath, bma_StrBldr *pOut);
 
 bma_bool_t bma_scnFrFles(const char *pPath, bma_FlNmSet* pOut, bma_bool_t recursive, bma_dirEntFltr_t pFltr, void *pFltrUsrDta);
 
@@ -100,6 +109,7 @@ bma_bool_t bma_scnFrFles(const char *pPath, bma_FlNmSet* pOut, bma_bool_t recurs
 	#include <wchar.h>
 #elif BMA_IS_POSIX
 	#include <errno.h>
+	#include <limits.h>
 	#include <sys/stat.h>
 	#include <unistd.h>
 	#include <dirent.h>
@@ -198,7 +208,7 @@ bma_bool_t bma_wrtFile(const char *pPath, const char *pData, size_t dataSz) {
 	pFile = bma_fopen_wrt(pPath);
 	if (pFile == NULL) return BMA_FALSE;
 	numWritten = fwrite(pData, 1, dataSz, pFile);
-	(void)fclose(pFile);
+	if (fclose(pFile) != 0) return BMA_FALSE;
 	return (numWritten == dataSz);
 }
 
@@ -478,6 +488,105 @@ bma_bool_t bma_isDir(const char *pPath) {
 #endif
 }
 
+bma_bool_t bma_getFlTm(const char *pPath, bma_FlTm *pOut) {
+	bma_assert(pPath != NULL);
+	bma_assert(pOut != NULL);
+#if BMA_IS_WINDOWS
+	{
+		wchar_t *pWidePath = bma_strWdup(pPath);
+		WIN32_FILE_ATTRIBUTE_DATA data;
+		ULARGE_INTEGER ticks;
+		bma_bool_t result = BMA_FALSE;
+		if (GetFileAttributesExW(pWidePath, GetFileExInfoStandard, &data)) {
+			ticks.HighPart = data.ftLastWriteTime.dwHighDateTime;
+			ticks.LowPart = data.ftLastWriteTime.dwLowDateTime;
+			pOut->sec = (time_t)(ticks.QuadPart / 10000000ULL - 11644473600ULL);
+			pOut->msec = (int)((ticks.QuadPart % 10000000ULL) / 10000ULL);
+			result = BMA_TRUE;
+		}
+		bma_free(pWidePath);
+		return result;
+	}
+#elif BMA_IS_POSIX
+	{
+		struct stat st;
+		if (stat(pPath, &st) != 0) return BMA_FALSE;
+		pOut->sec = st.st_mtime;
+		#if defined(__APPLE__)
+			pOut->msec = (int)(st.st_mtimespec.tv_nsec / 1000000L);
+		#elif defined(__linux__) || defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__)
+			pOut->msec = (int)(st.st_mtim.tv_nsec / 1000000L);
+		#else
+			pOut->msec = 0;
+		#endif
+		return BMA_TRUE;
+	}
+#else
+	return BMA_FALSE;
+#endif
+}
+
+bma_bool_t bma_rmFile(const char *pPath) {
+	bma_assert(pPath != NULL);
+#if BMA_IS_WINDOWS
+	{
+		wchar_t *pWidePath = bma_strWdup(pPath);
+		BOOL result = DeleteFileW(pWidePath);
+		DWORD error = result ? ERROR_SUCCESS : GetLastError();
+		bma_free(pWidePath);
+		return (result || error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND)
+			? BMA_TRUE : BMA_FALSE;
+	}
+#elif BMA_IS_POSIX
+	if (unlink(pPath) == 0 || errno == ENOENT) return BMA_TRUE;
+	return BMA_FALSE;
+#else
+	return BMA_FALSE;
+#endif
+}
+
+bma_bool_t bma_getFullPath(const char *pPath, bma_StrBldr *pOut) {
+	bma_assert(pPath != NULL);
+	bma_assert(pOut != NULL);
+#if BMA_IS_WINDOWS
+	{
+		wchar_t *pWidePath = bma_strWdup(pPath);
+		DWORD required = GetFullPathNameW(pWidePath, 0, NULL, NULL);
+		wchar_t *pFullPath;
+		DWORD written;
+		if (required == 0) {
+			bma_free(pWidePath);
+			return BMA_FALSE;
+		}
+		pFullPath = (wchar_t*)bma_malloc_ext(bma_getDfltMemAlloc(),
+		                                    ((size_t)required + 1U) * sizeof(wchar_t));
+		written = GetFullPathNameW(pWidePath, required + 1U, pFullPath, NULL);
+		bma_free(pWidePath);
+		if (written == 0 || written > required) {
+			bma_free(pFullPath);
+			return BMA_FALSE;
+		}
+		bma_StrBldr_clear(pOut);
+		bma_StrBldr_appndUtf16(pOut, pFullPath);
+		bma_free(pFullPath);
+		return BMA_TRUE;
+	}
+#elif BMA_IS_POSIX
+	{
+		#ifndef PATH_MAX
+			#define PATH_MAX 4096
+		#endif
+		char resolved[PATH_MAX];
+		if (realpath(pPath, resolved) == NULL) return BMA_FALSE;
+		bma_StrBldr_clear(pOut);
+		bma_StrBldr_appndStr(pOut, resolved);
+		return BMA_TRUE;
+	}
+#else
+	return BMA_FALSE;
+#endif
+}
+
 bma_bool_t bma_scnFrFles_impl(const char *pPath, const char* pPrefix, bma_FlNmSet* pOut, bma_bool_t recursive, bma_dirEntFltr_t pFltr, void *pFltrUsrDta) {
 #if BMA_IS_WINDOWS
 	WIN32_FIND_DATAW fData;
@@ -673,6 +782,22 @@ void test_getHomeDir(void) {
 	bma_StrBldr_dtor(&bldr, NULL);
 }
 
+void test_fileTimestampAndRemoval(void) {
+	const char *pPath = "fs_test_timestamp.tmp";
+	bma_FlTm time;
+	bma_StrBldr fullPath;
+	bma_StrBldr_ctor(&fullPath);
+	BMA_EXPECT(bma_wrtFile(pPath, "timestamp", strlen("timestamp")));
+	BMA_EXPECT(bma_getFlTm(pPath, &time));
+	BMA_EXPECT(time.msec >= 0 && time.msec <= 999);
+	BMA_EXPECT(bma_getFullPath(pPath, &fullPath));
+	BMA_EXPECT(bma_StrBldr_getSz(&fullPath) > strlen(pPath));
+	BMA_EXPECT(bma_rmFile(pPath));
+	BMA_EXPECT(!bma_isFile(pPath));
+	BMA_EXPECT(bma_rmFile(pPath));
+	bma_StrBldr_dtor(&fullPath, NULL);
+}
+
 bma_bool_t test_filterFile(const bma_DirEnt *pEnt, void *pUsrDta) {
 	const char *pName = (const char*)pUsrDta;
 	return (strcmp(pEnt->pName, pName) == 0);
@@ -726,6 +851,7 @@ BMA_MAIN(argc, argv) {
 	(void)argv;
 	BMA_TEST(test_readWholeFile);
 	BMA_TEST(test_getHomeDir);
+	BMA_TEST(test_fileTimestampAndRemoval);
 	BMA_TEST(test_scanFiles);
 
 	printf("All tests passed.\n");

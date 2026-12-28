@@ -27,7 +27,7 @@ add_executable(test_cmdln src/bma/cmdln.h)
 target_compile_definitions(test_cmdln PRIVATE BMA_IMPL BMA_CMDLN_TEST)
 
 add_executable(test_cmdsl src/bma/cmdsl.h)
-target_compile_definitions(test_cmdsl PRIVATE BMA_IMPL BMA_CMDSL_TEST)
+target_compile_definitions(test_cmdsl PRIVATE BMA_IMPL BMA_CMDSL_IMPL BMA_CMDSL_TEST)
 
 add_executable(test_fs src/bma/fs.h)
 target_compile_definitions(test_fs PRIVATE BMA_IMPL BMA_FS_TEST)
@@ -63,9 +63,11 @@ add_test(NAME test_thrd COMMAND test_thrd)
 add_test(NAME test_utils COMMAND test_utils)
 
 if(UNIX AND (CMAKE_C_COMPILER_ID STREQUAL "GNU" OR CMAKE_C_COMPILER_ID MATCHES "Clang"))
+	find_program(BAUMA_TEST_CXX NAMES c++ g++ clang++)
 	add_test(NAME test_build COMMAND ${CMAKE_COMMAND}
 		-DBAUMA=$<TARGET_FILE:bauma>
 		-DCC=${CMAKE_C_COMPILER}
+		-DCXX=${BAUMA_TEST_CXX}
 		-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/test-build-flow
 		-P ${CMAKE_CURRENT_SOURCE_DIR}/tests/build.cmake)
 endif()
@@ -73,14 +75,14 @@ endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND
 	(CMAKE_C_COMPILER_ID STREQUAL "GNU" OR CMAKE_C_COMPILER_ID MATCHES "Clang"))
 	add_test(NAME test_gnu89_syntax COMMAND ${CMAKE_C_COMPILER}
-		-std=gnu89 -fsyntax-only
+		-std=gnu89 -I${CMAKE_CURRENT_SOURCE_DIR}/src -fsyntax-only
 		${CMAKE_CURRENT_SOURCE_DIR}/src/bma/main.c)
 
 	find_program(BAUMA_TEST_CXX NAMES c++ g++ clang++)
 	if(BAUMA_TEST_CXX)
 		foreach(STANDARD IN ITEMS c++98 c++17)
 			add_test(NAME test_${STANDARD}_syntax COMMAND ${BAUMA_TEST_CXX}
-				-std=${STANDARD} -x c++ -fsyntax-only
+				-std=${STANDARD} -I${CMAKE_CURRENT_SOURCE_DIR}/src -x c++ -fsyntax-only
 				${CMAKE_CURRENT_SOURCE_DIR}/src/bma/main.c)
 		endforeach()
 	endif()

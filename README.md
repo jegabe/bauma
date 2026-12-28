@@ -206,14 +206,24 @@ statements or `long long`.
 For what is incompatible, read https://en.wikipedia.org/wiki/Compatibility_of_C_and_C%2B%2B.
 
 Bau 'ma only consists of a bunch of general purpose header-only libraries in form of some `.h` files and one `.c` file as entry point.
-One single command line can build all of Bau 'ma in one go.
+To build the executable for use as a build system, a single compiler call from
+the repository root is sufficient:
 
+```sh
+gcc src/bma/main.c -o bauma
+```
+
+On Windows, run this in a Visual Studio Developer Command Prompt:
+
+```bat
+cl src\bma\main.c /Fe:bauma.exe
+```
+
+The build scripts are for Bau'ma maintainers: they also build the unit tests.
 On Linux, `./build.sh` builds Bau'ma and its unit tests using GCC;
 `./build.sh --test` also runs the tests. On Windows, use `build.bat` or
 `build.bat --test` in a Visual Studio Developer Command Prompt. Integration
 tests use isolated profiles and leave their working directories under `build/`.
-The existing CMake integration tests remain available while their standalone
-replacements are completed.
 
 ## Coding conventions
 

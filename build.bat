@@ -38,7 +38,7 @@ cl /nologo /W3 /TC /D_CRT_SECURE_NO_WARNINGS /Isrc /DBMA_DEF=extern /DBMA_TEST_B
 if errorlevel 1 goto fail
 cl /nologo /W3 /TC /D_CRT_SECURE_NO_WARNINGS /Isrc /DBMA_DEF=extern /DBMA_TEST_PROFILE_IMPL /c tests\header_link.c /Fo"build\header_profile.obj"
 if errorlevel 1 goto fail
-cl /nologo /W3 /TC /D_CRT_SECURE_NO_WARNINGS /Isrc /DBMA_DEF=extern /Fo"build\header_client.obj" /Fe"build\test_header_link.exe" tests\header_link.c build\header_deps.obj build\header_build.obj build\header_profile.obj
+cl /nologo /W3 /TC /D_CRT_SECURE_NO_WARNINGS /Isrc /DBMA_DEF=extern /Fo"build\header_client.obj" /Fe"build\test_header_link.exe" tests\header_link.c /link build\header_deps.obj build\header_build.obj build\header_profile.obj
 if errorlevel 1 goto fail
 if defined run_tests (
 	call tests\run.bat

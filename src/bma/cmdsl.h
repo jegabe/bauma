@@ -163,7 +163,7 @@ BMA_DEF void bma_Cmdsl_freeTmpStrBldr(bma_Cmdsl *pSelf, bma_StrBldr *pTmpStrBldr
 	} /* extern "C" */
 #endif
 
-#ifdef BMA_CMDSL_IMPL
+#if (defined(BMA_CMDSL_IMPL) || defined(BMA_IMPL))
 
 #include <string.h>
 #include <ctype.h>
@@ -498,11 +498,6 @@ BMA_DEF bma_bool_t bma_cmdsl_funcDef(bma_StrBldr *pDst, bma_Cmdsl* pCmdsl, void 
 	pNumFuncParams = bma_StrBldr_getStr(&pParams[1]);
 	numFuncParamsLen = bma_StrBldr_getSz(&pParams[1]);
 	numFuncParams = 0u;
-	if (numFuncParamsLen == 0u) {
-		bma_StrBldr_clear(pDst);
-		bma_StrBldr_appndStr(pDst, "Wrong number/type of parameters for function def(), needs (name,numParams,paramName0,...,code)");
-		return BMA_FALSE;
-	}
 	for (i=0; i<numFuncParamsLen; ++i) {
 		if ((pNumFuncParams[i] < '0') || (pNumFuncParams[i] > '9')) {
 			bma_StrBldr_clear(pDst);
@@ -1239,8 +1234,6 @@ BMA_DEF bma_ICmdslNode *bma_cmdsl_parseFunctionCall(bma_Cmdsl *pSelf, bma_cmdsl_
 			bma_CmdslNodeEmpty_ctor(pEmpty);
 			pArg = (bma_ICmdslNode*)pEmpty;
 			bma_CmdslNodePtrVec_appnd(&pFuncCall->args, &pArg);
-			++pStr->pStr;
-			--pStr->len;
 			continue;
 		}
 		pArg = bma_cmdsl_parseElement(pSelf, pStr, pErrFormatter, BMA_TRUE);
@@ -1416,7 +1409,7 @@ BMA_DEF void bma_Cmdsl_freeTmpStrBldr(bma_Cmdsl *pSelf, bma_StrBldr *pTmpStrBldr
 	} /* extern "C" */
 #endif
 
-#endif /* BMA_CMDSL_IMPL */
+#endif /* BMA_CMDSL_IMPL || BMA_IMPL */
 
 #ifdef BMA_CMDSL_TEST
 

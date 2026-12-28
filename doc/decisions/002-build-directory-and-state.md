@@ -11,8 +11,10 @@ target subdirectory.
 A `bld_info.nj` file in the target subdirectory records the project's source
 files and dependency information for incremental builds.
 
-The file has `version: 1` and contains the timestamp of the profile used for
-the last successful build under `profile_mtime: { sec, msec }`. Its `srces`
+The file has `version: 2` and contains the timestamp of the profile used for
+the last successful build under `profile_mtime: { sec, msec }` and the object
+suffix under `objext`. Version 1 state is read with its original `.o` suffix.
+Its `srces`
 field is a source-path list. Its `hdrdeps` field is a list of single-entry
 maps from a normalized absolute non-system header path to the relative source
 paths that depend on it. Its `unresolved` field records conditional includes
@@ -28,7 +30,8 @@ leaves invalid or incomplete state, a later build can truncate and rewrite it.
 The current implementation reads valid state on each invocation. Missing or
 invalid state triggers a full build. A profile timestamp change also triggers
 a full rebuild. New and changed sources are compiled; removed sources have
-their object files removed. Header changes rebuild every dependent source.
+their object files removed. Changing `objext` removes objects recorded with
+the previous suffix and triggers a full rebuild. Header changes rebuild every dependent source.
 The executable is relinked when sources or objects change, or when it is
 missing. After a successful build, the state is rewritten directly in NJ
 dialect. Before touching build outputs, the existing state is removed so an
@@ -47,10 +50,13 @@ Compile added sources to object files. If sources were added or removed,
 relink the executable. For removed sources, remove their corresponding object
 files from the build directory.
 
-Object paths will mirror source paths below `src/<project-name>/` inside the
-target build directory, replacing the source extension with `.o`. This keeps
-same-named sources in different subdirectories distinct while leaving a
-top-level `main.c` mapped to `main.o`.
+Object paths mirror source paths below `src/<project-name>/` inside the
+target build directory, replacing the source extension with the profile's
+required `objext`. This keeps same-named sources in different subdirectories
+distinct while mapping a top-level `main.c` to `main.o` for `objext: ".o"`.
+The required `exeext` selects the executable suffix. Both fields are strings
+that include the leading dot when nonempty; an empty suffix is allowed. Neither
+is inferred from the host or target tuple.
 
 Use filesystem modification timestamps to detect changed sources and
 dependencies. `fs.h` provides a timestamp type with `time_t` seconds and an
@@ -64,8 +70,9 @@ Store the profile file's timestamp in `bld_info.nj` after a successful build.
 If the current profile timestamp differs from the saved timestamp, perform a
 full rebuild.
 
-After a failed build, invalidate `bld_info.nj` so the next invocation performs
-a full build.
+Before modifying build outputs, invalidate `bld_info.nj` so a failure during
+the build makes the next invocation perform a full build. A failure detected
+before modifying outputs leaves the existing state untouched.
 
 Pass the complete object list to the selected linker through a response file
 in the target build directory, named `objects.rsp`. Put one object path per

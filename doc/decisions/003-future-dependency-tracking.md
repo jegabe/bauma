@@ -25,8 +25,8 @@ actual search paths and order. The project `include/` directory is also part
 of normal include search. Quoted includes first search the including file's
 directory; with the profile's `incstyle: msvc`, ancestor include-file
 directories are also searched. Angle includes begin with the configured
-normal paths. When the style is omitted, the default is `msvc` on Windows
-and `gcc` elsewhere.
+normal paths. The `incstyle` field is required and selects compiler behavior
+independently of the host operating system.
 
 When a resolved header is in a system include directory, do not recurse into
 it and do not record it. For each resolved non-system header, scan it

@@ -41,17 +41,18 @@ A C main requires C-only sources. Assembly sources are not supported yet.
 
 Objects, the executable, `objects.rsp`, and `bld_info.nj` are stored under
 `build/<target tuple>/`. Object paths mirror paths below `src/<name>/`; for
-example, `src/hello/main.c` becomes `main.o`. On Windows the executable has an
-`.exe` suffix.
+example, `src/hello/main.c` becomes `main.o` when the configured object suffix
+is `.o`. The executable and object suffixes are selected by the profile, not
+by the host operating system.
 
 Builds are incremental. New sources are compiled, removed sources have their
 objects removed, and the executable is relinked when sources or objects
 change. Source and recursively discovered non-system header timestamps are
 compared with their objects. Missing or invalid state and profile changes
-trigger a full build. A failed build removes `bld_info.nj` so the next run
-starts cleanly. The state records source paths relative to `src/`, a reverse
-header-dependency index, unresolved conditional includes, and the profile
-timestamp.
+trigger a full build. Before changing outputs, a build removes `bld_info.nj` so
+an interrupted or failed build starts cleanly next time. The state records
+source paths relative to `src/`, a reverse header-dependency index, unresolved
+conditional includes, the profile timestamp, and the object suffix.
 
 The scanner resolves quoted includes relative to the including file before
 profile include paths; angle includes start with configured include paths.
@@ -68,6 +69,8 @@ The default profile is `~/.bauma/dflt_dbg_prfl.nj`. For example:
     target: { cpu: x86_64 vendor: pc os: linux abi: gnu build: debug }
     incflag: "-I"
     incstyle: gcc
+    exeext: ""
+    objext: ".o"
     cinc: []
     cxxinc: []
     csysinc: [ "/usr/local/include" "/usr/include" ]
@@ -83,6 +86,10 @@ The default profile is `~/.bauma/dflt_dbg_prfl.nj`. For example:
 ```
 
 The five target fields form the build directory name in the order shown.
+The required `exeext` and `objext` strings specify executable and object file
+suffixes, including the leading dot; either may be empty. For example, a
+toolchain targeting Windows may use `.exe` and `.obj`. Suffixes do not imply
+any particular compiler or target.
 Compiler, linker, and response-file fields are cmdsl templates. `%src()`,
 `%obj()`, and `%exe()` emit one automatically quoted process argument;
 `%incs()` emits the quoted include arguments; and `%rsp()` evaluates
@@ -94,13 +101,13 @@ through a shell. `incflag` is joined to each configured normal include path.
 including embedded quotes and backslashes.
 System include lists must match the selected compiler's search paths and
 order; those lists describe the compiler's implicit system paths and are not
-added to the command line. Set `incstyle` to `gcc` or `msvc` to select
-quoted-include lookup semantics; when omitted, it defaults to `msvc` on
-Windows and `gcc` elsewhere. Compiler flags or environment variables that
+added to the command line. Set the required `incstyle` to `gcc` or `msvc` to
+select quoted-include lookup semantics. Compiler flags or environment variables that
 alter search paths must be reflected in the profile.
 Older profiles must rename `include_style`, `rsp_arg_template`, `rsp_file`, and
 `rsp_obj_template` to `incstyle`, `rspargtmplt`, `rspfl`, and `rspobjtmplt`,
 respectively.
+Profiles must also explicitly define `incstyle`, `exeext`, and `objext`.
 
 ## Examples
 

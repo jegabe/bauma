@@ -1,6 +1,7 @@
 #ifndef BMA_BUILD_H_INCLUDED
 #define BMA_BUILD_H_INCLUDED
 
+#include <stdio.h>
 #include <string.h>
 #include "ccal.h"
 #include "cmdsl.h"
@@ -12,7 +13,38 @@
 #define BMA_BLD_FLDR_NAME "build"
 #define BMA_BLDINFO_FL_NAME "bld_info.nj"
 
-bma_NjNode *bma_rdNjFile(const char *pPath);
+bma_NjNode* bma_rdNjFile(const char *pPath) {
+	bma_NjNode* pRet = NULL;
+	bma_StrBldr cntnt;
+	bma_StrBldr errFmt;
+	bma_NjParseSrc parseSrc;
+	bma_StrBldr_ctor(&cntnt);
+	bma_StrBldr_ctor(&errFmt);
+	if (!bma_isFile(pPath)) {
+		fprintf(stderr, "File '%s' not found.\n", pPath);
+		fflush(stderr);
+		goto out;
+	}
+	if (!bma_rdFile(pPath, &cntnt)) {
+		fprintf(stderr, "Could not read file '%s'.\n", pPath);
+		fflush(stderr);
+		goto out;
+	}
+	parseSrc.pStr = bma_StrBldr_getStr(&cntnt);
+	parseSrc.pBegin = parseSrc.pStr;
+	parseSrc.len = bma_StrBldr_getSz(&cntnt);
+	pRet = bma_njParseRoot(&parseSrc, &errFmt, bma_getDfltMemAlloc());
+	if (pRet == NULL) {
+		fprintf(stderr, "Error parsing file '%s': %s\n",
+		        pPath, bma_StrBldr_getStr(&errFmt));
+		fflush(stderr);
+		goto out;
+	}
+out:
+	bma_StrBldr_dtor(&errFmt, NULL);
+	bma_StrBldr_dtor(&cntnt, NULL);
+	return pRet;
+}
 
 typedef struct BmaHdrDep {
 	char *pHeader;
@@ -460,15 +492,22 @@ bma_bool_t bma_bldReadHdrDeps(bma_NjNode *pArray, BmaHdrDepVec *pOut) {
 	return BMA_TRUE;
 }
 
+bma_bool_t bma_bldIsValidSuffix(const char *pSuffix) {
+	return !((pSuffix[0] != '\0' && (pSuffix[0] != '.' || pSuffix[1] == '\0')) ||
+	         strcmp(pSuffix, "..") == 0 || strchr(pSuffix, '/') != NULL ||
+	         strchr(pSuffix, '\\') != NULL || strchr(pSuffix, ':') != NULL);
+}
+
 bma_bool_t bma_bldLoadState(const char *pPath, bma_FlNmSet *pSources,
                              BmaHdrDepVec *pHdrDeps, BmaUnresolvedVec *pUnresolved,
-                             bma_FlTm *pProfileTime) {
+                             bma_FlTm *pProfileTime, bma_StrBldr *pObjExt) {
 	bma_bool_t result = BMA_FALSE;
 	bma_StrBldr content, error;
 	bma_NjParseSrc parseSrc;
 	bma_NjNode *pRoot = NULL, *pTimeObj, *pSec, *pMsec;
-	bma_NjNode *pVersion;
+	bma_NjNode *pVersion, *pSavedObjExt;
 	bma_intmax_t secValue, msecValue;
+	bma_bool_t version1;
 	bma_StrBldr_ctor(&content);
 	bma_StrBldr_ctor(&error);
 	if (!bma_rdFile(pPath, &content)) goto out;
@@ -478,9 +517,19 @@ bma_bool_t bma_bldLoadState(const char *pPath, bma_FlNmSet *pSources,
 	pRoot = bma_njParseRoot(&parseSrc, &error, bma_getDfltMemAlloc());
 	if (pRoot == NULL || pRoot->type != BMA_NJ_NODE_TYPE_OBJ) goto out;
 	pVersion = bma_njGet(pRoot, "version");
-	if (pVersion == NULL ||
-	    !((pVersion->type == BMA_NJ_NODE_TYPE_SGND && pVersion->value.si == 1) ||
-	      (pVersion->type == BMA_NJ_NODE_TYPE_UNSGND && pVersion->value.ui == 1U))) goto out;
+	if (pVersion == NULL) goto out;
+	version1 = (pVersion->type == BMA_NJ_NODE_TYPE_SGND && pVersion->value.si == 1) ||
+	           (pVersion->type == BMA_NJ_NODE_TYPE_UNSGND && pVersion->value.ui == 1U);
+	if (!version1 &&
+	    !((pVersion->type == BMA_NJ_NODE_TYPE_SGND && pVersion->value.si == 2) ||
+	      (pVersion->type == BMA_NJ_NODE_TYPE_UNSGND && pVersion->value.ui == 2U))) goto out;
+	if (version1) bma_StrBldr_appndStr(pObjExt, ".o");
+	else {
+		pSavedObjExt = bma_njGet(pRoot, "objext");
+		if (pSavedObjExt == NULL || pSavedObjExt->type != BMA_NJ_NODE_TYPE_STR ||
+		    !bma_bldIsValidSuffix(pSavedObjExt->value.p)) goto out;
+		bma_StrBldr_appndStr(pObjExt, pSavedObjExt->value.p);
+	}
 	pTimeObj = bma_njGet(pRoot, "profile_mtime");
 	pSec = bma_njGet(pRoot, "profile_mtime/sec");
 	pMsec = bma_njGet(pRoot, "profile_mtime/msec");
@@ -673,7 +722,8 @@ bma_bool_t bma_bldTimeNotBefore(const bma_FlTm *pLhs, const bma_FlTm *pRhs) {
 }
 
 bma_bool_t bma_bldGetObjectPath(bma_StrBldr *pOut, const char *pBuildDir,
-                                 const char *pSource, const char *pProject) {
+                                 const char *pSource, const char *pProject,
+                                 const char *pObjExt) {
 	bma_StrBldr relative;
 	size_t prefixSz = strlen(pProject);
 	const char *pRelative;
@@ -691,7 +741,7 @@ bma_bool_t bma_bldGetObjectPath(bma_StrBldr *pOut, const char *pBuildDir,
 		return BMA_FALSE;
 	}
 	bma_StrBldr_rsz(&relative, sz - 1U);
-	bma_StrBldr_appndStr(&relative, ".o");
+	bma_StrBldr_appndStr(&relative, pObjExt);
 	bma_StrBldr_clear(pOut);
 	bma_StrBldr_appndStr(pOut, pBuildDir);
 	bma_entrPth(pOut, bma_StrBldr_getStr(&relative));
@@ -726,7 +776,7 @@ void bma_bldCopyString(void *pDst, const void *pSrc, bma_IMemAlloc *pAlloc) {
 bma_bool_t bma_bldWriteState(const char *pPath, bma_FlNmSet *pSources,
                               BmaHdrDepVec *pHdrDeps,
                               BmaUnresolvedVec *pUnresolved,
-                              const bma_FlTm *pProfileTime) {
+                              const bma_FlTm *pProfileTime, const char *pObjExt) {
 	bma_bool_t result = BMA_FALSE;
 	bma_NjNode *pRoot = bma_njNewObj();
 	bma_NjNode *pTime = bma_njNewObj();
@@ -742,8 +792,9 @@ bma_bool_t bma_bldWriteState(const char *pPath, bma_FlNmSet *pSources,
 	               bma_njNewSigned((bma_intmax_t)pProfileTime->sec));
 	bma_njObjAppnd(pTime, bma_njNewStr("msec"),
 	               bma_njNewSigned((bma_intmax_t)pProfileTime->msec));
-	bma_njObjAppnd(pRoot, bma_njNewStr("version"), bma_njNewSigned(1));
+	bma_njObjAppnd(pRoot, bma_njNewStr("version"), bma_njNewSigned(2));
 	bma_njObjAppnd(pRoot, bma_njNewStr("profile_mtime"), pTime);
+	bma_njObjAppnd(pRoot, bma_njNewStr("objext"), bma_njNewStr(pObjExt));
 	bma_FlNmSet_each(pSources, (bma_each_t)&bma_bldAppendStateSource, pSourcesArray);
 	for (i = 0; i < BmaHdrDepVec_getSz(pHdrDeps); ++i) {
 		BmaHdrDep *pDep = BmaHdrDepVec_at(pHdrDeps, i);
@@ -954,56 +1005,45 @@ void bma_bldAppendPath(void *pCurrentElement, void *pUserData) {
 bma_bool_t bma_bldWriteResponseFile(bma_NjNode *pProfile,
                                      const char *pBuildDir,
                                      const char *pProject,
+                                     const char *pObjExt,
                                      bma_FlNmSet *pSources,
-                                     bma_StrBldr *pRspPath,
+                                     const char *pRspPath,
                                      bma_StrBldr *pRspArgTemplate) {
 	bma_bool_t result = BMA_FALSE;
-	bma_StrBldr fileName, objTemplate, content, objectPath, line;
+	bma_StrBldr objTemplate, content, objectPath, line;
 	BmaPathVec paths;
 	size_t i;
-	bma_StrBldr_ctor(&fileName);
 	bma_StrBldr_ctor(&objTemplate);
 	bma_StrBldr_ctor(&content);
 	bma_StrBldr_ctor(&objectPath);
 	bma_StrBldr_ctor(&line);
 	BmaPathVec_ctor(&paths);
-	if (!bma_njGetString(&fileName, pProfile, "rspfl") ||
-	    !bma_njGetString(pRspArgTemplate, pProfile, "rspargtmplt") ||
+	if (!bma_njGetString(pRspArgTemplate, pProfile, "rspargtmplt") ||
 	    !bma_njGetString(&objTemplate, pProfile, "rspobjtmplt") ||
-	    bma_StrBldr_getSz(&fileName) == 0U ||
 	    bma_StrBldr_getSz(pRspArgTemplate) == 0U ||
 	    bma_StrBldr_getSz(&objTemplate) == 0U) {
-		fprintf(stderr, "Profile must define rspfl, rspargtmplt, and rspobjtmplt.\n");
-		goto out;
-	}
-	if (strchr(bma_StrBldr_getStr(&fileName), '/') != NULL ||
-	    strchr(bma_StrBldr_getStr(&fileName), '\\') != NULL ||
-	    strcmp(bma_StrBldr_getStr(&fileName), ".") == 0 ||
-	    strcmp(bma_StrBldr_getStr(&fileName), "..") == 0) {
-		fprintf(stderr, "Profile rspfl must be a file name, not a path.\n");
+		fprintf(stderr, "Profile must define rspargtmplt and rspobjtmplt.\n");
 		goto out;
 	}
 	bma_FlNmSet_each(pSources, (bma_each_t)&bma_bldAppendPath, &paths);
 	qsort(BmaPathVec_getData(&paths), BmaPathVec_getSz(&paths),
 	      sizeof(char*), &bma_bldPathCompare);
-	bma_StrBldr_appndStr(pRspPath, pBuildDir);
-	bma_entrPth(pRspPath, bma_StrBldr_getStr(&fileName));
 	for (i = 0; i < BmaPathVec_getSz(&paths); ++i) {
 		char **ppSource = BmaPathVec_at(&paths, i);
 		bma_StrBldr_clear(&objectPath);
 		bma_StrBldr_clear(&line);
 		if (!bma_bldGetObjectPath(&objectPath, pBuildDir, *ppSource,
-		                          pProject) ||
+		                          pProject, pObjExt) ||
 		    !bma_bldEvalTemplate(bma_StrBldr_getStr(&objTemplate), "OBJ",
 		                         bma_StrBldr_getStr(&objectPath), &line)) goto out;
 		bma_StrBldr_appndStr(&content, bma_StrBldr_getStr(&line));
 		bma_StrBldr_appndChr(&content, '\n', 1U);
 	}
-	if (!bma_wrtFile(bma_StrBldr_getStr(pRspPath),
+	if (!bma_wrtFile(pRspPath,
 	                 bma_StrBldr_getStr(&content),
 	                 bma_StrBldr_getSz(&content))) {
 		fprintf(stderr, "Could not write response file '%s'.\n",
-		        bma_StrBldr_getStr(pRspPath));
+		        pRspPath);
 		goto out;
 	}
 	result = BMA_TRUE;
@@ -1013,7 +1053,6 @@ out:
 	bma_StrBldr_dtor(&objectPath, NULL);
 	bma_StrBldr_dtor(&content, NULL);
 	bma_StrBldr_dtor(&objTemplate, NULL);
-	bma_StrBldr_dtor(&fileName, NULL);
 	return result;
 }
 
@@ -1067,7 +1106,11 @@ bma_bool_t bma_bldSourceSupported(BmaPathVec *pSources) {
 
 bma_bool_t bma_bldValidateSourcePaths(BmaPathVec *pSources,
                                        const char *pProject,
-                                       const char *pBuildDir) {
+                                       const char *pBuildDir,
+                                       const char *pObjExt,
+                                       const char *pExePath,
+                                       const char *pStatePath,
+                                       const char *pRspPath) {
 	bma_FlNmSet objects;
 	bma_StrBldr object;
 	size_t i;
@@ -1077,8 +1120,15 @@ bma_bool_t bma_bldValidateSourcePaths(BmaPathVec *pSources,
 	for (i = 0; i < BmaPathVec_getSz(pSources); ++i) {
 		char **ppSource = BmaPathVec_at(pSources, i);
 		if (!bma_bldSafeSourcePath(*ppSource, pProject) ||
-		    !bma_bldGetObjectPath(&object, pBuildDir, *ppSource, pProject)) {
+		    !bma_bldGetObjectPath(&object, pBuildDir, *ppSource, pProject, pObjExt)) {
 			fprintf(stderr, "Invalid source path '%s'.\n", *ppSource);
+			goto out;
+		}
+		if (bma_bldPathEq(bma_StrBldr_getStr(&object), pExePath) ||
+		    bma_bldPathEq(bma_StrBldr_getStr(&object), pStatePath) ||
+		    bma_bldPathEq(bma_StrBldr_getStr(&object), pRspPath)) {
+			fprintf(stderr, "Object path '%s' conflicts with another build output.\n",
+			        bma_StrBldr_getStr(&object));
 			goto out;
 		}
 		if (bma_bldSetContains(&objects, bma_StrBldr_getStr(&object))) {
@@ -1199,16 +1249,36 @@ bma_bool_t bma_bldProfileString(bma_StrBldr *pOut, bma_NjNode *pProfile,
 	return BMA_TRUE;
 }
 
+bma_bool_t bma_bldProfileSuffix(bma_StrBldr *pOut, bma_NjNode *pProfile,
+                                 const char *pName) {
+	bma_NjNode *pValue = bma_njGet(pProfile, pName);
+	const char *pSuffix;
+	if (pValue == NULL || pValue->type != BMA_NJ_NODE_TYPE_STR) {
+		fprintf(stderr, "Profile must define string field '%s'.\n", pName);
+		return BMA_FALSE;
+	}
+	pSuffix = pValue->value.p;
+	if (!bma_bldIsValidSuffix(pSuffix)) {
+		fprintf(stderr, "Profile field '%s' must be empty or a suffix starting with '.' and contain no path separators.\n",
+		        pName);
+		return BMA_FALSE;
+	}
+	bma_StrBldr_appndStr(pOut, pSuffix);
+	return BMA_TRUE;
+}
+
 bma_bool_t bma_bldBuild(const char *pBuildFolder) {
 	bma_bool_t result = BMA_FALSE, fullBuild = BMA_TRUE;
+	bma_bool_t stateInvalidated = BMA_FALSE;
 	bma_bool_t isCxxMain = BMA_FALSE;
 	bma_bool_t hasCIncludeArgs = BMA_FALSE, hasCxxIncludeArgs = BMA_FALSE;
 	bma_bool_t hasCSource = BMA_FALSE, hasCxxSource = BMA_FALSE;
 	bma_bool_t shouldLink = BMA_FALSE;
-	bma_bool_t msvcIncludes = BMA_IS_WINDOWS ? BMA_TRUE : BMA_FALSE;
+	bma_bool_t msvcIncludes = BMA_FALSE;
 	bma_StrBldr profilePath, cwd, srcRoot, project, tuple, buildDir, statePath;
 	bma_StrBldr mainSource, mainAbs, exePath, includePath, includeArgC, includeArgCxx;
 	bma_StrBldr cCompiler, cxxCompiler, cLinker, cxxLinker, rspPath, rspArgTemplate;
+	bma_StrBldr exeExt, objExt, oldObjExt, rspFile;
 	bma_FlNmSet sources, oldSources, addedSources, removedSources, needsCompile;
 	bma_FlNmSet visited, macroSources;
 	BmaHdrDepVec oldHdrDeps, hdrDeps;
@@ -1237,6 +1307,10 @@ bma_bool_t bma_bldBuild(const char *pBuildFolder) {
 	bma_StrBldr_ctor(&cxxLinker);
 	bma_StrBldr_ctor(&rspPath);
 	bma_StrBldr_ctor(&rspArgTemplate);
+	bma_StrBldr_ctor(&exeExt);
+	bma_StrBldr_ctor(&objExt);
+	bma_StrBldr_ctor(&oldObjExt);
+	bma_StrBldr_ctor(&rspFile);
 	bma_FlNmSet_ctor(&sources);
 	bma_FlNmSet_ctor(&oldSources);
 	bma_FlNmSet_ctor(&addedSources);
@@ -1275,15 +1349,23 @@ bma_bool_t bma_bldBuild(const char *pBuildFolder) {
 	}
 	{
 		bma_NjNode *pStyle = bma_njGet(pProfile, "incstyle");
-		if (pStyle != NULL) {
-			if (pStyle->type != BMA_NJ_NODE_TYPE_STR ||
-			    (strcmp(pStyle->value.p, "gcc") != 0 &&
-			     strcmp(pStyle->value.p, "msvc") != 0)) {
-				fprintf(stderr, "Profile incstyle must be 'gcc' or 'msvc'.\n");
-				goto out;
-			}
-			msvcIncludes = strcmp(pStyle->value.p, "msvc") == 0;
+		if (pStyle == NULL || pStyle->type != BMA_NJ_NODE_TYPE_STR ||
+		    (strcmp(pStyle->value.p, "gcc") != 0 &&
+		     strcmp(pStyle->value.p, "msvc") != 0)) {
+			fprintf(stderr, "Profile incstyle must be 'gcc' or 'msvc'.\n");
+			goto out;
 		}
+		msvcIncludes = strcmp(pStyle->value.p, "msvc") == 0;
+	}
+	if (!bma_bldProfileSuffix(&exeExt, pProfile, "exeext") ||
+	    !bma_bldProfileSuffix(&objExt, pProfile, "objext") ||
+	    !bma_bldProfileString(&rspFile, pProfile, "rspfl", BMA_TRUE)) goto out;
+	if (strchr(bma_StrBldr_getStr(&rspFile), '/') != NULL ||
+	    strchr(bma_StrBldr_getStr(&rspFile), '\\') != NULL ||
+	    strcmp(bma_StrBldr_getStr(&rspFile), ".") == 0 ||
+	    strcmp(bma_StrBldr_getStr(&rspFile), "..") == 0) {
+		fprintf(stderr, "Profile rspfl must be a file name, not a path.\n");
+		goto out;
 	}
 	if (!bma_bldGetTargetTuple(pProfile, &tuple)) {
 		fprintf(stderr, "Invalid target tuple (cpu, vendor, os, abi, build) in profile.\n");
@@ -1375,6 +1457,17 @@ bma_bool_t bma_bldBuild(const char *pBuildFolder) {
 	}
 	bma_StrBldr_appndStr(&statePath, bma_StrBldr_getStr(&buildDir));
 	bma_entrPth(&statePath, BMA_BLDINFO_FL_NAME);
+	bma_StrBldr_appndStr(&exePath, bma_StrBldr_getStr(&buildDir));
+	bma_entrPth(&exePath, bma_StrBldr_getStr(&project));
+	bma_StrBldr_appndStr(&exePath, bma_StrBldr_getStr(&exeExt));
+	bma_StrBldr_appndStr(&rspPath, bma_StrBldr_getStr(&buildDir));
+	bma_entrPth(&rspPath, bma_StrBldr_getStr(&rspFile));
+	if (bma_bldPathEq(bma_StrBldr_getStr(&exePath), bma_StrBldr_getStr(&statePath)) ||
+	    bma_bldPathEq(bma_StrBldr_getStr(&exePath), bma_StrBldr_getStr(&rspPath)) ||
+	    bma_bldPathEq(bma_StrBldr_getStr(&statePath), bma_StrBldr_getStr(&rspPath))) {
+		fprintf(stderr, "Executable, build state, and response file paths must be distinct.\n");
+		goto out;
+	}
 	if (!bma_getFlTm(bma_StrBldr_getStr(&profilePath), &profileTime)) {
 		fprintf(stderr, "Could not read profile timestamp '%s'.\n",
 		        bma_StrBldr_getStr(&profilePath));
@@ -1382,8 +1475,10 @@ bma_bool_t bma_bldBuild(const char *pBuildFolder) {
 	}
 	if (bma_isFile(bma_StrBldr_getStr(&statePath))) {
 		if (bma_bldLoadState(bma_StrBldr_getStr(&statePath), &oldSources,
-		                     &oldHdrDeps, &oldUnresolved, &savedProfileTime)) {
-			fullBuild = !bma_bldTimeEq(&profileTime, &savedProfileTime);
+		                     &oldHdrDeps, &oldUnresolved, &savedProfileTime,
+		                     &oldObjExt)) {
+			fullBuild = !bma_bldTimeEq(&profileTime, &savedProfileTime) ||
+			            strcmp(bma_StrBldr_getStr(&objExt), bma_StrBldr_getStr(&oldObjExt)) != 0;
 		}
 		else {
 			fprintf(stderr, "Ignoring invalid build state; performing a full build.\n");
@@ -1392,15 +1487,11 @@ bma_bool_t bma_bldBuild(const char *pBuildFolder) {
 			BmaUnresolvedVec_clear(&oldUnresolved);
 		}
 	}
-	/* Invalidate before changing outputs so an interrupted build cannot reuse old state. */
-	if (!bma_rmFile(bma_StrBldr_getStr(&statePath))) {
-		fprintf(stderr, "Could not invalidate build state '%s'.\n",
-		        bma_StrBldr_getStr(&statePath));
-		goto out;
-	}
 	bma_bldMakeSortedPaths(&oldSources, &removedPaths);
 	if (!bma_bldValidateSourcePaths(&removedPaths, bma_StrBldr_getStr(&project),
-	                                bma_StrBldr_getStr(&buildDir))) {
+	                                bma_StrBldr_getStr(&buildDir),
+	                                bma_StrBldr_getStr(&oldObjExt), bma_StrBldr_getStr(&exePath),
+	                                bma_StrBldr_getStr(&statePath), bma_StrBldr_getStr(&rspPath))) {
 		fprintf(stderr, "Ignoring invalid build state; performing a full build.\n");
 		bma_FlNmSet_clear(&oldSources);
 		BmaHdrDepVec_clear(&oldHdrDeps);
@@ -1409,7 +1500,16 @@ bma_bool_t bma_bldBuild(const char *pBuildFolder) {
 	}
 	BmaPathVec_clear(&removedPaths);
 	if (!bma_bldValidateSourcePaths(&sortedSources, bma_StrBldr_getStr(&project),
-	                                bma_StrBldr_getStr(&buildDir))) goto out;
+	                                bma_StrBldr_getStr(&buildDir),
+	                                bma_StrBldr_getStr(&objExt), bma_StrBldr_getStr(&exePath),
+	                                bma_StrBldr_getStr(&statePath), bma_StrBldr_getStr(&rspPath))) goto out;
+	/* Invalidate before changing outputs so an interrupted build cannot reuse old state. */
+	if (!bma_rmFile(bma_StrBldr_getStr(&statePath))) {
+		fprintf(stderr, "Could not invalidate build state '%s'.\n",
+		        bma_StrBldr_getStr(&statePath));
+		goto out;
+	}
+	stateInvalidated = BMA_TRUE;
 	if (!bma_bldReadProfilePaths(pProfile, "csysinc", &cSystemPaths) ||
 	    !bma_bldReadProfilePaths(pProfile, "cxxsysinc", &cxxSystemPaths)) goto out;
 	if (!bma_bldReadProfilePaths(pProfile, "cinc", &cUserPaths) ||
@@ -1435,13 +1535,17 @@ bma_bool_t bma_bldBuild(const char *pBuildFolder) {
 	                  &addedSources, &bma_bldCopyString);
 	if (bma_FlNmSet_getSz(&removedSources) != 0U ||
 	    bma_FlNmSet_getSz(&addedSources) != 0U) shouldLink = BMA_TRUE;
-	bma_bldMakeSortedPaths(&removedSources, &removedPaths);
+	if (strcmp(bma_StrBldr_getStr(&objExt), bma_StrBldr_getStr(&oldObjExt)) != 0)
+		bma_bldMakeSortedPaths(&oldSources, &removedPaths);
+	else
+		bma_bldMakeSortedPaths(&removedSources, &removedPaths);
 	for (i = 0; i < BmaPathVec_getSz(&removedPaths); ++i) {
 		char **ppSource = BmaPathVec_at(&removedPaths, i);
 		bma_StrBldr objectPath;
 		bma_StrBldr_ctor(&objectPath);
 		if (!bma_bldGetObjectPath(&objectPath, bma_StrBldr_getStr(&buildDir),
-		                          *ppSource, bma_StrBldr_getStr(&project)) ||
+		                          *ppSource, bma_StrBldr_getStr(&project),
+		                          bma_StrBldr_getStr(&oldObjExt)) ||
 		    !bma_rmFile(bma_StrBldr_getStr(&objectPath))) {
 			fprintf(stderr, "Could not remove obsolete object for '%s'.\n", *ppSource);
 			bma_StrBldr_dtor(&objectPath, NULL);
@@ -1490,7 +1594,8 @@ bma_bool_t bma_bldBuild(const char *pBuildFolder) {
 		}
 		bma_StrBldr_ctor(&objectPath);
 		if (!bma_bldGetObjectPath(&objectPath, bma_StrBldr_getStr(&buildDir),
-		                          *ppSource, bma_StrBldr_getStr(&project)) ||
+		                          *ppSource, bma_StrBldr_getStr(&project),
+		                          bma_StrBldr_getStr(&objExt)) ||
 		    !bma_bldGetNeedsCompile(*ppSource, bma_StrBldr_getStr(&absSource),
 		                            bma_StrBldr_getStr(&objectPath), &addedSources,
 		                            &hdrDeps, &macroSources, fullBuild,
@@ -1518,11 +1623,6 @@ bma_bool_t bma_bldBuild(const char *pBuildFolder) {
 		bma_StrBldr_dtor(&objectPath, NULL);
 		bma_StrBldr_dtor(&absSource, NULL);
 	}
-	bma_StrBldr_appndStr(&exePath, bma_StrBldr_getStr(&buildDir));
-	bma_entrPth(&exePath, bma_StrBldr_getStr(&project));
-#if BMA_IS_WINDOWS
-	bma_StrBldr_appndStr(&exePath, ".exe");
-#endif
 	if (!bma_isFile(bma_StrBldr_getStr(&exePath))) shouldLink = BMA_TRUE;
 	if (!shouldLink) {
 		bma_FlTm exeTime;
@@ -1537,7 +1637,8 @@ bma_bool_t bma_bldBuild(const char *pBuildFolder) {
 			bma_FlTm objectTime;
 			bma_StrBldr_ctor(&object);
 			if (!bma_bldGetObjectPath(&object, bma_StrBldr_getStr(&buildDir),
-			                          *ppSource, bma_StrBldr_getStr(&project)) ||
+			                          *ppSource, bma_StrBldr_getStr(&project),
+			                          bma_StrBldr_getStr(&objExt)) ||
 			    !bma_getFlTm(bma_StrBldr_getStr(&object), &objectTime)) {
 				fprintf(stderr, "Could not read object timestamp for '%s'.\n", *ppSource);
 				bma_StrBldr_dtor(&object, NULL);
@@ -1554,8 +1655,8 @@ bma_bool_t bma_bldBuild(const char *pBuildFolder) {
 		const char *pLinker = isCxxMain
 			? bma_StrBldr_getStr(&cxxLinker) : bma_StrBldr_getStr(&cLinker);
 		if (!bma_bldWriteResponseFile(pProfile, bma_StrBldr_getStr(&buildDir),
-		                              bma_StrBldr_getStr(&project), &sources,
-		                              &rspPath, &rspArgTemplate)) goto out;
+		                              bma_StrBldr_getStr(&project), bma_StrBldr_getStr(&objExt),
+		                              &sources, bma_StrBldr_getStr(&rspPath), &rspArgTemplate)) goto out;
 		if (!bma_rmFile(bma_StrBldr_getStr(&exePath))) {
 			fprintf(stderr, "Could not remove old executable '%s'.\n",
 			        bma_StrBldr_getStr(&exePath));
@@ -1572,10 +1673,11 @@ bma_bool_t bma_bldBuild(const char *pBuildFolder) {
 		}
 	}
 	if (!bma_bldWriteState(bma_StrBldr_getStr(&statePath), &sources,
-	                       &hdrDeps, &unresolved, &profileTime)) goto out;
+	                       &hdrDeps, &unresolved, &profileTime,
+	                       bma_StrBldr_getStr(&objExt))) goto out;
 	result = BMA_TRUE;
 out:
-	if (!result && bma_StrBldr_getSz(&statePath) != 0U &&
+	if (!result && stateInvalidated &&
 	    !bma_rmFile(bma_StrBldr_getStr(&statePath)))
 		fprintf(stderr, "Could not invalidate build state '%s'.\n",
 		        bma_StrBldr_getStr(&statePath));
@@ -1598,6 +1700,10 @@ out:
 	bma_FlNmSet_dtor(&addedSources, NULL);
 	bma_FlNmSet_dtor(&oldSources, NULL);
 	bma_FlNmSet_dtor(&sources, NULL);
+	bma_StrBldr_dtor(&rspFile, NULL);
+	bma_StrBldr_dtor(&oldObjExt, NULL);
+	bma_StrBldr_dtor(&objExt, NULL);
+	bma_StrBldr_dtor(&exeExt, NULL);
 	bma_StrBldr_dtor(&rspArgTemplate, NULL);
 	bma_StrBldr_dtor(&rspPath, NULL);
 	bma_StrBldr_dtor(&cxxLinker, NULL);

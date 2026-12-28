@@ -512,7 +512,8 @@ BMA_DEF bma_bool_t bma_cmdsl_funcDef(bma_StrBldr *pDst, bma_Cmdsl* pCmdsl, void 
 		}
 		numFuncParams = (numFuncParams * 10u) + digit;
 	}
-	if ((numOfParams < 3u) || (numFuncParams != (numOfParams - 3u))) {
+	if ((numFuncParamsLen == 0u) || (numOfParams < 3u) ||
+	    (numFuncParams != (numOfParams - 3u))) {
 		bma_StrBldr_clear(pDst);
 		bma_StrBldr_appndStr(pDst, "Wrong number/type of parameters for function def(), needs (name,numParams,paramName0,...,code)");
 		return BMA_FALSE;
@@ -1234,6 +1235,8 @@ BMA_DEF bma_ICmdslNode *bma_cmdsl_parseFunctionCall(bma_Cmdsl *pSelf, bma_cmdsl_
 			bma_CmdslNodeEmpty_ctor(pEmpty);
 			pArg = (bma_ICmdslNode*)pEmpty;
 			bma_CmdslNodePtrVec_appnd(&pFuncCall->args, &pArg);
+			++pStr->pStr;
+			--pStr->len;
 			continue;
 		}
 		pArg = bma_cmdsl_parseElement(pSelf, pStr, pErrFormatter, BMA_TRUE);
@@ -1580,6 +1583,15 @@ void test_callArgumentSplitting(void) {
 	BMA_EXPECT(bma_Cmdsl_parseStr(&cmdsl, "%call(collect,prefix%%%,suffix)"));
 	BMA_EXPECT((*cmdsl.pRootNode->pEval)(cmdsl.pRootNode, &b, &cmdsl));
 	BMA_EXPECT(strcmp(bma_StrBldr_getStr(&b), "1:prefix%,suffix") == 0);
+	bma_StrBldr_clear(&b);
+	BMA_EXPECT(bma_Cmdsl_parseStr(&cmdsl, "%collect(,,last)"));
+	BMA_EXPECT((*cmdsl.pRootNode->pEval)(cmdsl.pRootNode, &b, &cmdsl));
+	BMA_EXPECT(strcmp(bma_StrBldr_getStr(&b), "3:||last") == 0);
+	bma_StrBldr_clear(&b);
+	BMA_EXPECT(bma_Cmdsl_parseStr(&cmdsl, "%collect(first,,last)"));
+	BMA_EXPECT((*cmdsl.pRootNode->pEval)(cmdsl.pRootNode, &b, &cmdsl));
+	BMA_EXPECT(strcmp(bma_StrBldr_getStr(&b), "3:first||last") == 0);
+	BMA_EXPECT(!bma_Cmdsl_parseStr(&cmdsl, "%collect(,,"));
 	bma_StrBldr_dtor(&b, NULL);
 	bma_Cmdsl_dtor(&cmdsl, NULL);
 }

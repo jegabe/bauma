@@ -19,6 +19,7 @@ BMA_DEF bma_bool_t bma_bldBuild(const char *pBuildFolder);
 #if (defined(BMA_BUILD_IMPL) || defined(BMA_IMPL))
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "cmdsl.h"
 #include "fs.h"

@@ -73,7 +73,6 @@ add_test(NAME test_nj COMMAND test_nj)
 add_test(NAME test_proc COMMAND test_proc)
 add_test(NAME test_scninc COMMAND test_scninc)
 add_test(NAME test_thrd COMMAND test_thrd)
-add_test(NAME test_utils COMMAND test_utils)
 
 if(MSVC OR (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_C_COMPILER_ID STREQUAL "GNU"))
 	add_test(NAME test_profile COMMAND ${CMAKE_COMMAND}

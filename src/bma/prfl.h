@@ -206,8 +206,17 @@ out:
 void bma_profileAppendExecutable(bma_StrBldr *pOut, const char *pExecutable) {
 	bma_StrBldr quoted;
 	const char *p;
+	bma_bool_t needsQuotes = BMA_FALSE;
 	bma_StrBldr_ctor(&quoted);
-	bma_procAppndArg(&quoted, pExecutable);
+	for (p = pExecutable; *p != '\0'; ++p) {
+		if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') ||
+		      (*p >= '0' && *p <= '9') || strchr("/._+-", *p) != NULL)) {
+			needsQuotes = BMA_TRUE;
+			break;
+		}
+	}
+	if (needsQuotes || pExecutable[0] == '\0') bma_procAppndArg(&quoted, pExecutable);
+	else bma_StrBldr_appndStr(&quoted, pExecutable);
 	for (p = bma_StrBldr_getStr(&quoted); *p != '\0'; ++p) {
 		if (*p == '%') bma_StrBldr_appndChr(pOut, '%', 1U);
 		bma_StrBldr_appndChr(pOut, *p, 1U);

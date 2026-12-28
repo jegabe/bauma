@@ -87,6 +87,9 @@ The default profile is `~/.bauma/dflt_dbg_prfl.nj`. For example:
 }
 ```
 
+Detected GCC profiles omit inner executable-path quotes when the path contains
+only simple path characters; paths needing escaping remain quoted.
+
 The five target fields form the build directory name in the order shown.
 The required `exeext` and `objext` strings specify executable and object file
 suffixes, including the leading dot; either may be empty. For example, a
